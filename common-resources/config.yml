@@ -23,6 +23,8 @@ merge-other-folders: []
 loading-head: random #steve, alex, etc.
 default-hud:
   - test_hud
+default-tab: [] #huds from the tabs folder, shown in the player list while TAB is held
+tab-y-offset: 0 #moves every tab hud down (positive) or up (negative)
 default-popup: []
 default-compass: []
 load-minecraft-default-textures: false

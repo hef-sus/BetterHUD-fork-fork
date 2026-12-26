@@ -107,6 +107,16 @@ bukkitPluginYaml {
                 "betterhud.hud.remove" to true
             )
         }
+        create("betterhud.tab") {
+            description = "Accesses to tab command."
+            default = Permission.Default.OP
+            children = mapOf(
+                "betterhud.tab.add" to true,
+                "betterhud.tab.remove" to true,
+                "betterhud.tab.set" to true,
+                "betterhud.tab.reset" to true
+            )
+        }
         create("betterhud.compass") {
             description = "Accesses to compass command."
             default = Permission.Default.OP

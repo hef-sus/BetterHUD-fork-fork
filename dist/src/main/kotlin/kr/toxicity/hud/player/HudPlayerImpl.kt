@@ -33,6 +33,48 @@ abstract class HudPlayerImpl : HudPlayer {
     private var lastSentColor: BossBar.Color? = null
     private var playerAnimationMode = kr.toxicity.hud.animation.PlayerAnimationMode.AUTO
 
+    @Volatile
+    private var tabRenderers: List<HudComponentSupplier<*>> = emptyList()
+    private var lastSentTab: Component? = null
+
+    fun refreshTabs() {
+        tabRenderers = TabManagerImpl.createRenderers(this)
+    }
+
+    private fun updateTab() {
+        val compList = ArrayList<WidthComponent>()
+        if (enabled && !PLUGIN.isOnReload) {
+            tabRenderers.forEach {
+                runCatching {
+                    compList.addAll(it.get())
+                }.handleFailure {
+                    "Unable to update the tab."
+                }
+            }
+        }
+        if (compList.isEmpty()) {
+            //Only clear a header which we sent, so other plugins keep theirs
+            if (lastSentTab != null) clearTab()
+            return
+        }
+        var comp = NEGATIVE_ONE_SPACE_COMPONENT
+        compList.forEach {
+            comp += it
+            comp += (-it.width).toSpaceComponent()
+        }
+        comp.finalizeFont()
+        val built = comp.component.build().compact()
+        if (built != lastSentTab) {
+            lastSentTab = built
+            audience().sendPlayerListHeader(built)
+        }
+    }
+
+    private fun clearTab() {
+        lastSentTab = null
+        audience().sendPlayerListHeader(Component.empty())
+    }
+
     fun getPlayerAnimationMode(): kr.toxicity.hud.animation.PlayerAnimationMode = playerAnimationMode
     fun setPlayerAnimationMode(mode: kr.toxicity.hud.animation.PlayerAnimationMode) {
         playerAnimationMode = mode
@@ -79,6 +121,7 @@ abstract class HudPlayerImpl : HudPlayer {
         HudObjectType.types().forEach { type ->
             type.defaultObjects().forEach { it.add(this) }
         }
+        refreshTabs()
         VOLATILE_CODE.inject(this, ShaderManagerImpl.barColor)
     }
 
@@ -128,6 +171,7 @@ abstract class HudPlayerImpl : HudPlayer {
     final override fun update() {
         updatePlaceholder()
         tick++
+        updateTab()
         val compList = ArrayList<WidthComponent>()
 
         if (enabled && !PLUGIN.isOnReload) {
@@ -197,6 +241,7 @@ abstract class HudPlayerImpl : HudPlayer {
         hudNames.toNonDefaultHud().forEach { it.add(this) }
         popupNames.toNonDefaultPopup().forEach { it.add(this) }
         compassNames.toNonDefaultCompass().forEach { it.add(this) }
+        refreshTabs()
     }
 
     final override fun cancel() {
@@ -206,6 +251,7 @@ abstract class HudPlayerImpl : HudPlayer {
             it.value.clear()
         }
         VOLATILE_CODE.removeBossBar(this)
+        if (lastSentTab != null) runCatching { clearTab() }
         kr.toxicity.hud.image.enums.ImageType.removeTrackers(uuid())
         cancelTick()
         autoSave.cancel()

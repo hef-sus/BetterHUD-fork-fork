@@ -33,6 +33,10 @@ object ConfigManagerImpl : BetterHudManager, ConfigManager {
 
     var defaultHud = emptyList<String>()
         private set
+    var defaultTab = emptyList<String>()
+        private set
+    var tabYOffset = 0
+        private set
     var defaultPopup = emptyList<String>()
         private set
     var defaultCompass = emptyList<String>()
@@ -177,6 +181,10 @@ object ConfigManagerImpl : BetterHudManager, ConfigManager {
             defaultHud = yaml["default-hud"]?.asArray()?.map {
                 it.asString()
             } ?: emptyList()
+            defaultTab = yaml["default-tab"]?.asArray()?.map {
+                it.asString()
+            } ?: emptyList()
+            tabYOffset = yaml.getAsInt("tab-y-offset", 0)
             defaultPopup = yaml["default-popup"]?.asArray()?.map {
                 it.asString()
             } ?: emptyList()

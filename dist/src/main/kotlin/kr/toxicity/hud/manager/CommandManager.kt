@@ -87,6 +87,18 @@ object CommandManager : BetterHudManager {
             .nullMessage(CommandMessage("betterhud.null.hud", Component.text("Unable to find this hud: [value]")))
             .build()
         )
+        .addSerializer(TabStack::class.java, ClassSerializer.builder { _, s ->
+            when (s) {
+                "all" -> TabStack(TabManagerImpl.allNames)
+                else -> s.takeIf { it in TabManagerImpl.allNames }?.let {
+                    TabStack(listOf(it))
+                }
+            }
+        }.name("tab")
+            .suggests { TabManagerImpl.allNames.toList() + "all" }
+            .nullMessage(CommandMessage("betterhud.null.tab", Component.text("Unable to find this tab: [value]")))
+            .build()
+        )
         .addSerializer(CompassStack::class.java, ClassSerializer.builder { _, s ->
             when (s) {
                 "all" -> CompassStack(HudObjectType.COMPASS.all())
@@ -485,6 +497,88 @@ object CommandManager : BetterHudManager {
                         }
                     }
                     //Hud remove
+                })
+        }.children("tab") {
+            it.permission("betterhud.tab")
+                .description(CommandMessage("betterhud.tab.description", Component.text("Manages player's tab hud.")))
+                .executes(object : CommandListener {
+                    private val add_success = library.registerKey(CommandMessage("betterhud.tab.add.message.success", Component.text("Successfully added.")))
+                    private val add_failure = library.registerKey(CommandMessage("betterhud.tab.add.message.failure", Component.text("Tab '[tab]' is already active for this player.")))
+                    @Command
+                    @Description(key = "betterhud.tab.add.description", defaultValue = "Adds the tab hud for a player.")
+                    @Aliases(aliases = ["a"])
+                    @Permission("betterhud.tab.add")
+                    fun add(@Source me: BetterCommandSource, players: HudPlayerStack, tabs: TabStack) {
+                        var stack = 0
+                        players.forEach { player ->
+                            tabs.forEach { tab ->
+                                val success = TabManagerImpl.addTab(player, tab)
+                                if (++stack < 6) {
+                                    val map = mapOf(
+                                        "player" to Component.text(player.name()),
+                                        "tab" to Component.text(tab)
+                                    )
+                                    if (success) add_success.send(me, map)
+                                    else add_failure.send(me, map)
+                                }
+                            }
+                        }
+                    }
+
+                    private val remove_success = library.registerKey(CommandMessage("betterhud.tab.remove.message.success", Component.text("Successfully removed.")))
+                    private val remove_failure = library.registerKey(CommandMessage("betterhud.tab.remove.message.failure", Component.text("Tab '[tab]' is not active for this player.")))
+                    @Command
+                    @Description(key = "betterhud.tab.remove.description", defaultValue = "Removes the tab hud from a player.")
+                    @Aliases(aliases = ["r"])
+                    @Permission("betterhud.tab.remove")
+                    fun remove(@Source me: BetterCommandSource, players: HudPlayerStack, tabs: TabStack) {
+                        var stack = 0
+                        players.forEach { player ->
+                            tabs.forEach { tab ->
+                                val success = TabManagerImpl.removeTab(player, tab)
+                                if (++stack < 6) {
+                                    val map = mapOf(
+                                        "player" to Component.text(player.name()),
+                                        "tab" to Component.text(tab)
+                                    )
+                                    if (success) remove_success.send(me, map)
+                                    else remove_failure.send(me, map)
+                                }
+                            }
+                        }
+                    }
+
+                    private val set_success = library.registerKey(CommandMessage("betterhud.tab.set.message.success", Component.text("Successfully set.")))
+                    private val set_failure = library.registerKey(CommandMessage("betterhud.tab.set.message.failure", Component.text("Unable to set tab '[tab]'.")))
+                    @Command
+                    @Description(key = "betterhud.tab.set.description", defaultValue = "Shows only this tab hud to a player.")
+                    @Aliases(aliases = ["s"])
+                    @Permission("betterhud.tab.set")
+                    fun set(@Source me: BetterCommandSource, players: HudPlayerStack, tabs: TabStack) {
+                        var stack = 0
+                        players.forEach { player ->
+                            tabs.forEach { tab ->
+                                val success = TabManagerImpl.setTab(player, tab)
+                                if (++stack < 6) {
+                                    val map = mapOf(
+                                        "player" to Component.text(player.name()),
+                                        "tab" to Component.text(tab)
+                                    )
+                                    if (success) set_success.send(me, map)
+                                    else set_failure.send(me, map)
+                                }
+                            }
+                        }
+                    }
+
+                    private val reset_success = library.registerKey(CommandMessage("betterhud.tab.reset.message.success", Component.text("Reset to the default tab.")))
+                    @Command
+                    @Description(key = "betterhud.tab.reset.description", defaultValue = "Returns a player to the default tab hud.")
+                    @Permission("betterhud.tab.reset")
+                    fun reset(@Source me: BetterCommandSource, players: HudPlayerStack) {
+                        players.forEach { TabManagerImpl.resetTabs(it) }
+                        reset_success.send(me)
+                    }
                 })
         }.children("compass") {
             it.aliases(arrayOf("com"))

@@ -155,6 +155,11 @@ public interface BetterHud {
      */
     @NotNull HudManager getHudManager();
     /**
+     * Gets tab manager.
+     * @return tab manager
+     */
+    @NotNull TabManager getTabManager();
+    /**
      * Gets database manager.
      * @return database manager
      */

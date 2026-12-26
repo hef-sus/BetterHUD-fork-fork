@@ -1,0 +1,10 @@
+test_tab:
+  layouts:
+    1:
+      name: health
+      gui:
+        x: 50
+        y: 0
+      pixel:
+        x: 0
+        y: 60

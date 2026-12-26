@@ -58,6 +58,7 @@ class BetterHudImpl(val bootstrap: BetterHudBootstrap) : BetterHud {
             PlayerHeadManager,
             LayoutManager,
             HudManagerImpl,
+            TabManagerImpl,
             PopupManagerImpl,
             CompassManagerImpl,
 
@@ -203,6 +204,7 @@ class BetterHudImpl(val bootstrap: BetterHudBootstrap) : BetterHud {
     override fun getPopupManager(): PopupManager = PopupManagerImpl
     override fun getTriggerManager(): TriggerManager = TriggerManagerImpl
     override fun getHudManager(): HudManager = HudManagerImpl
+    override fun getTabManager(): TabManager = TabManagerImpl
     override fun getDatabaseManager(): DatabaseManager = DatabaseManagerImpl
     override fun getShaderManager(): ShaderManager = ShaderManagerImpl
     override fun getCompassManager(): CompassManager = CompassManagerImpl

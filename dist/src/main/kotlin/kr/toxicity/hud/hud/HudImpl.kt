@@ -22,7 +22,8 @@ import kr.toxicity.hud.util.*
 class HudImpl(
     override val id: String,
     resource: GlobalResource,
-    section: YamlObject
+    section: YamlObject,
+    pixelOffset: PixelLocation = PixelLocation.zero
 ) : Hud, HudConfiguration, PlaceholderSource by PlaceholderSource.Impl(section) {
 
     private var imageChar = 0xCE000
@@ -67,7 +68,7 @@ class HudImpl(
                     resource,
                     layout,
                     gui,
-                    it + pixel
+                    it + pixel + pixelOffset
                 )
             }
         )

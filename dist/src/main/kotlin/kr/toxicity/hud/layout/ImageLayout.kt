@@ -1,6 +1,8 @@
 package kr.toxicity.hud.layout
 
+import kr.toxicity.hud.api.yaml.YamlArray
 import kr.toxicity.hud.api.yaml.YamlObject
+import kr.toxicity.hud.image.enums.ImageType
 import kr.toxicity.hud.element.ImageElement
 import kr.toxicity.hud.location.PixelLocation
 import kr.toxicity.hud.manager.ImageManager
@@ -21,6 +23,15 @@ interface ImageLayout : HudLayout<ImageElement> {
     val maxStack: PlaceholderBuilder<*>?
     val reversed: Boolean
     val clearListener: Boolean
+    /** Clockwise angle in degrees; a number or a placeholder. */
+    val rotation: PlaceholderBuilder<*>?
+    /** Set when the rotation is a constant. */
+    val staticRotation: Double?
+    val rotationSteps: Int
+    val rotationOffset: Double
+    val rotationReversed: Boolean
+
+    fun applyRotation(degree: Double): Double = (if (rotationReversed) -degree else degree) + rotationOffset
 
     fun identifier(shader: HudShader, ascent: Int, fileName: String): HudLayout.Identifier {
         return ImageIdentifier(
@@ -81,5 +92,24 @@ interface ImageLayout : HudLayout<ImageElement> {
         }
         override val reversed: Boolean = yamlObject.getAsBoolean("reversed", false)
         override val clearListener: Boolean = yamlObject.getAsBoolean("clear-listener", false)
+
+        // "[papi:player_yaw]" and the unquoted [papi:player_yaw] (a YAML list) both work.
+        private val rotationText: String? = yamlObject["rotation"]?.let {
+            if (it is YamlArray) it.joinToString(",") { e -> e.asString() } else it.asString()
+        }?.trim()?.removeSurrounding("[", "]")?.takeIf { it.isNotEmpty() }
+        override val staticRotation: Double? = rotationText?.toDoubleOrNull()
+        override val rotation: PlaceholderBuilder<*>? = rotationText?.let {
+            PlaceholderManagerImpl.find(it, this)
+        }
+        override val rotationSteps: Int = yamlObject.getAsInt("rotation-steps", 72).coerceIn(4, 360)
+        override val rotationOffset: Double = yamlObject.getAsDouble("rotation-offset", 0.0)
+        override val rotationReversed: Boolean = yamlObject.getAsBoolean("rotation-reversed", false)
+
+        init {
+            if (rotation != null) {
+                if (source.type == ImageType.LISTENER) throw RuntimeException("rotation is not supported for listener images: ${source.id}")
+                if (stack != null || maxStack != null) throw RuntimeException("rotation cannot be combined with stack: ${source.id}")
+            }
+        }
     }
 }

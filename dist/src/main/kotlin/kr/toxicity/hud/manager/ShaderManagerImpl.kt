@@ -3,6 +3,7 @@ package kr.toxicity.hud.manager
 import kr.toxicity.hud.animation.EasingType
 import kr.toxicity.hud.api.manager.ShaderManager
 import kr.toxicity.hud.api.manager.ShaderManager.*
+import kr.toxicity.hud.api.manager.ShaderTemplates
 import kr.toxicity.hud.api.plugin.ReloadInfo
 import kr.toxicity.hud.configuration.PluginConfiguration
 import kr.toxicity.hud.pack.PackGenerator
@@ -570,24 +571,8 @@ object ShaderManagerImpl : BetterHudManager, ShaderManager {
         hudShaders.clear()
     }
 
-    private fun readGuiShaderTemplate(overlay: PackOverlay, extension: String): List<String> {
-        val shaderLocation = File(DATA_FOLDER, "shaders/" + overlay.overlayName)
-        if (!shaderLocation.exists() && !shaderLocation.mkdirs()) {
-            BOOTSTRAP.logger().warn("Unable to create folder BetterHud/shaders.")
-        }
-        val fileName = "gui.$extension"
-        val dataFile = File(shaderLocation, fileName)
-        if (!dataFile.exists()) {
-            val resourceStream = BOOTSTRAP.resource("shaders/${overlay.overlayName}/$fileName")
-                ?: error("Unknown resource: shaders/${overlay.overlayName}/$fileName")
-            resourceStream.buffered().use { stream ->
-                dataFile.outputStream().buffered().use { output ->
-                    stream.copyTo(output)
-                }
-            }
-        }
-        return dataFile.readLines(Charsets.UTF_8)
-    }
+    private fun readGuiShaderTemplate(overlay: PackOverlay, extension: String): List<String> =
+        ShaderTemplates.read(overlay.overlayName, "gui.$extension")
 
     private fun buildTabGuiShaders(): List<Pair<String, ByteArray>>? {
         val solidBackground = ConfigManagerImpl.tabSolidBackground

@@ -16,6 +16,8 @@ class ImageComponent(
     private val parent: ImageComponent?,
     val images: List<PixelComponent>,
     val children: Map<String, ImageComponent>,
+    /** Per image, one glyph for each rotation angle. Empty if not rotated. */
+    val rotations: List<List<PixelComponent>> = emptyList(),
 ) : Map<String, ImageComponent> by children {
     val type = original.type
     val listener = original.listener ?: HudListener.EMPTY.let {
@@ -51,6 +53,11 @@ class ImageComponent(
         },
         entries.associate { (name, component) ->
             name to component.apply(shadow, color)
+        },
+        rotations.map { frames ->
+            frames.map {
+                it.copy() shadow shadow applyColor color
+            }
         }
     )
 

@@ -28,11 +28,16 @@ object PlayerHeadManager : BetterHudManager {
 
     private val skinProviders = ArrayList<PlayerSkinProvider>()
     private val defaultProviders = GameProfileSkinProvider()
-    private val headLock = Collections.synchronizedMap(WeakHashMap<String, HudPlayerHeadImpl>())
+    private class CachedHead(val head: HudPlayerHeadImpl, val expireAt: Long)
+
+    private const val REFRESH_MILLIS = 5 * 60 * 1000L
+    private const val RETRY_MILLIS = 30 * 1000L
+
+    private val loadingNames = ConcurrentHashMap.newKeySet<String>()
     private val headCache = ExpiringMap.builder()
-        .expiration(60, TimeUnit.SECONDS)
+        .expiration(10, TimeUnit.MINUTES)
         .expirationPolicy(ExpirationPolicy.ACCESSED)
-        .build<String, HudPlayerHeadImpl>()
+        .build<String, CachedHead>()
     private val headMap = HashMap<String, HeadElement>()
 
     private val headNameComponent = ConcurrentHashMap<HudLayout.Identifier, String>()
@@ -62,28 +67,52 @@ object PlayerHeadManager : BetterHudManager {
     }
 
     fun provideSkin(playerName: String): String {
+        val online = PlayerManagerImpl.getHudPlayer(playerName)
+        // The live profile is what other clients see, so it wins (SkinsRestorer writes into it).
+        online?.let { player ->
+            runCatching {
+                defaultProviders.provide(player)
+            }.getOrNull()?.takeIf { it.isNotEmpty() }?.let { return it }
+        }
         for (skinProvider in skinProviders) {
             runCatching {
-                val value = PlayerManagerImpl.getHudPlayer(playerName)?.let {
+                val value = online?.let {
                     skinProvider.provide(it)
                 } ?: skinProvider.provide(playerName)
-                if (value != null) return value
+                if (!value.isNullOrEmpty()) return value
             }.handleFailure {
                 "Unable to provide skin for $playerName from ${skinProvider.javaClass.simpleName}"
             }
         }
-        return defaultProviders.provide(playerName)
+        return ""
     }
 
     fun provideHead(playerName: String): HudPlayerHead {
-        return headCache[playerName] ?: run {
-            headLock.computeIfAbsent(playerName) {
-                CompletableFuture.runAsync {
-                    val head = HudPlayerHeadImpl.of(playerName)
-                    headCache[playerName] = head
-                    headLock.remove(playerName)
+        val cached = headCache[playerName]
+        if (cached == null || System.currentTimeMillis() >= cached.expireAt) load(playerName)
+        return (headCache[playerName] ?: cached)?.head ?: loadingHead()
+    }
+
+    /**
+     * Reloads a head which is already in use (e.g. after a skin change). The old one stays visible meanwhile.
+     */
+    fun refreshHead(playerName: String) {
+        if (headCache.containsKey(playerName)) load(playerName)
+    }
+
+    private fun load(playerName: String) {
+        if (!loadingNames.add(playerName)) return
+        CompletableFuture.runAsync {
+            try {
+                val head = HudPlayerHeadImpl.of(playerName)
+                val now = System.currentTimeMillis()
+                headCache[playerName] = if (head !== HudPlayerHeadImpl.allBlack) {
+                    CachedHead(head, now + REFRESH_MILLIS)
+                } else {
+                    CachedHead(headCache[playerName]?.head ?: head, now + RETRY_MILLIS)
                 }
-                loadingHead()
+            } finally {
+                loadingNames.remove(playerName)
             }
         }
     }
@@ -95,7 +124,7 @@ object PlayerHeadManager : BetterHudManager {
     override fun preReload() {
         headMap.clear()
         headNameComponent.clear()
-        headLock.clear()
+        loadingNames.clear()
         headCache.clear()
     }
 

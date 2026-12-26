@@ -19,7 +19,7 @@ class HudParser(
     pixel: PixelLocation
 ) {
     private val imageElement = layout.image.map { image ->
-        HudImageParser(hud, image, gui, pixel, layout.animation.clientAnimation)
+        HudImageParser(hud, image, gui, pixel, layout.animation.clientAnimation, layout.align)
     }
     private val textElement = layout.text.mapIndexed { index, textLayout ->
         HudTextParser(index + 1, hud, resource, textLayout, gui, pixel, layout.animation.clientAnimation)

@@ -1,13 +1,10 @@
 package kr.toxicity.hud.api.manager;
 
-import kr.toxicity.hud.api.BetterHudAPI;
 import lombok.Getter;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.io.*;
-import java.nio.charset.StandardCharsets;
 import java.util.*;
 import java.util.function.Supplier;
 
@@ -152,45 +149,7 @@ public interface ShaderManager {
          * @return all line.
          */
         public @NotNull List<String> lines(@NotNull String overlay) {
-            var bootstrap = BetterHudAPI.inst().bootstrap();
-            var dataFolder = bootstrap.dataFolder();
-            var shaderLocation = new File(dataFolder, "shaders/" + overlay);
-            if (!shaderLocation.exists() && !shaderLocation.mkdirs()) {
-                bootstrap.logger().warn("Unable to create folder BetterHud/shaders.");
-            }
-            var fileName = "text." + extension;
-            var dataFile = new File(shaderLocation, fileName);
-            var lines = new ArrayList<String>();
-            if (!dataFile.exists()) {
-                try (
-                        var resourceStream = Objects.requireNonNull(bootstrap.resource("shaders/" + overlay + "/" + fileName), "Unknown resource: shaders/" + overlay + "/" + extension);
-                        var fileStream = new FileOutputStream(dataFile);
-                        var bufferedFileStream = new BufferedOutputStream(fileStream)
-                ) {
-                    var bytes = resourceStream.readAllBytes();
-                    bufferedFileStream.write(bytes);
-                    String line;
-                    try (var read = new BufferedReader(new InputStreamReader(new ByteArrayInputStream(bytes), StandardCharsets.UTF_8))) {
-                        while ((line = read.readLine()) != null) {
-                            lines.add(line);
-                        }
-                    } catch (IOException e) {
-                        throw new RuntimeException("Unable to read a lines of stream.");
-                    }
-                } catch (IOException e) {
-                    throw new RuntimeException("plugin jar file has a problem.");
-                }
-            } else {
-                String line;
-                try (var read = new BufferedReader(new FileReader(dataFile, StandardCharsets.UTF_8))) {
-                    while ((line = read.readLine()) != null) {
-                        lines.add(line);
-                    }
-                } catch (IOException e) {
-                    throw new RuntimeException("Unable to read a lines of stream.");
-                }
-            }
-            return lines;
+            return ShaderTemplates.read(overlay, "text." + extension);
         }
     }
 }

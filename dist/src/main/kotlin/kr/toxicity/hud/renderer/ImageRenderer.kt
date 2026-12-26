@@ -5,6 +5,7 @@ import kr.toxicity.hud.api.player.HudPlayer
 import kr.toxicity.hud.api.update.PopupUpdateEvent
 import kr.toxicity.hud.api.update.UpdateEvent
 import kr.toxicity.hud.image.ImageComponent
+import kr.toxicity.hud.image.ImageRotation
 import kr.toxicity.hud.layout.ImageLayout
 import kr.toxicity.hud.manager.PlaceholderManagerImpl
 import kr.toxicity.hud.manager.PlayerManagerImpl
@@ -28,6 +29,7 @@ class ImageRenderer(
 
         val stackGetter = stack?.build(event)
         val maxStackGetter = maxStack?.build(event)
+        val rotationGetter = rotation?.build(event)
 
         val mapper = component mapper event
         val colorApply = colorOverrides(event)
@@ -60,6 +62,8 @@ class ImageRenderer(
                         empty = empty.append(space, selected.images[frame])
                     }
                     empty.applyColor(colorApply(target))
+                } else if (rotationGetter != null) {
+                    rotated(selected, listen.getValue(target), frame, rotationGetter.value(target)).applyColor(colorApply(target))
                 } else component.type.getComponent(listen, frame, selected, target, trackerKey).applyColor(colorApply(target))
             } else {
                 if (clearListener) {
@@ -69,6 +73,19 @@ class ImageRenderer(
                 EMPTY_PIXEL_COMPONENT
             }
         }
+    }
+
+    private fun rotated(selected: ImageComponent, listened: Double, frame: Long, value: Any): PixelComponent {
+        // Same frame choice as ImageType, but by index.
+        val progress = if (listened.isNaN()) 0 else (listened * selected.images.lastIndex).roundToInt()
+        val index = if (progress >= 0) progress.coerceAtMost(selected.images.lastIndex) else selected.images.indexOf(selected choose frame)
+        val frames = selected.rotations.getOrNull(index)
+        if (frames.isNullOrEmpty()) return selected.images[index.coerceAtLeast(0)]
+        if (frames.size == 1) return frames[0]
+        val degree = (value as? Number)?.toDouble()
+            ?: value.toString().trim().replace(',', '.').toDoubleOrNull()
+            ?: 0.0
+        return frames[ImageRotation.angleIndex(applyRotation(degree), frames.size)]
     }
 
     fun max() = component.max

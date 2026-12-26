@@ -6,6 +6,8 @@ import kr.toxicity.hud.api.player.HudPlayer
 import kr.toxicity.hud.api.update.UpdateEvent
 import kr.toxicity.hud.element.ImageElement
 import kr.toxicity.hud.image.ImageComponent
+import kr.toxicity.hud.image.ImageRotation
+import kr.toxicity.hud.layout.enums.LayoutAlign
 import kr.toxicity.hud.location.PixelLocation
 import kr.toxicity.hud.layout.ImageLayout
 import kr.toxicity.hud.renderer.ImageRenderer
@@ -22,7 +24,8 @@ class HudImageParser(
     private val imageLayout: ImageLayout,
     gui: GuiLocation,
     pixel: PixelLocation,
-    clientAnimation: ClientAnimation? = null
+    clientAnimation: ClientAnimation? = null,
+    align: LayoutAlign = LayoutAlign.LEFT
 ) : HudSubParser {
 
     private val chars = run {
@@ -43,13 +46,14 @@ class HudImageParser(
             if (listener != null) {
                 list.add(EMPTY_PIXEL_COMPONENT)
             }
-            val isClientSeq = isClientSequence
+            val isClientSeq = isClientSequence && imageLayout.rotation == null
+            val rotations = ArrayList<List<PixelComponent>>()
             image.forEachIndexed { index, pair ->
                 val seqAnim = if (isClientSeq) SequenceAnimation(index, image.size) else null
                 val elementShader = shader.copy(
                     listenerAnimation = listenerAnimation,
                     sequenceAnimation = seqAnim,
-                    cornerRadius = if (pair.image.image.height > 0) cornerRadius / pair.image.image.height else 0.0
+                    cornerRadius = if (imageLayout.rotation == null && pair.image.image.height > 0) cornerRadius / pair.image.image.height else 0.0
                 )
                 val fileName = "$NAME_SPACE_ENCODED:${pair.name}"
                 val height = (pair.image.image.height.toDouble() * imageLayout.scale * scale).roundToInt()
@@ -77,11 +81,14 @@ class HudImageParser(
                     finalWidth
                 }
 
-                list.add(component.toPixelComponent(finalPixel.x + (pair.image.xOffset * scale).roundToInt()))
+                val x = finalPixel.x + (pair.image.xOffset * scale).roundToInt()
+                list.add(component.toPixelComponent(x))
+                rotations.add(ImageRotation.glyphs(imageLayout, align, pair, height, x, ascent, elementShader,
+                    parent.imageKey, { parent.jsonArray }, { parent.newChar }, parent::getOrCreateSpace))
             }
             return ImageComponent(this, parentComponent, list, children.entries.associate {
                 it.key to it.value.toComponent()
-            })
+            }, rotations)
         }
         val renderer = ImageRenderer(
             imageLayout,

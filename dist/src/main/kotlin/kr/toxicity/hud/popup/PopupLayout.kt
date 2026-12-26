@@ -10,6 +10,7 @@ import kr.toxicity.hud.api.update.UpdateEvent
 import kr.toxicity.hud.component.LayoutComponentContainer
 import kr.toxicity.hud.element.ImageElement
 import kr.toxicity.hud.image.ImageComponent
+import kr.toxicity.hud.image.ImageRotation
 import kr.toxicity.hud.image.LoadedImage
 import kr.toxicity.hud.layout.BackgroundLayout
 import kr.toxicity.hud.layout.LayoutGroup
@@ -202,10 +203,11 @@ class PopupLayout(
             )
             val negativeSpace = parent.getOrCreateSpace(-1)
 
-            val isClientSeq = target.source.isClientSequence
+            val isClientSeq = target.source.isClientSequence && target.rotation == null
             fun ImageElement.toComponent(parentComponent: ImageComponent? = null): ImageComponent {
                 val list = ArrayList<PixelComponent>()
                 if (listener != null) list.add(EMPTY_PIXEL_COMPONENT)
+                val rotations = ArrayList<List<PixelComponent>>()
                 image.forEachIndexed { index, it ->
                     val fileName = "$NAME_SPACE_ENCODED:${it.name}"
 
@@ -217,7 +219,7 @@ class PopupLayout(
                     val elementShader = imageShader.copy(
                         listenerAnimation = listenerAnimation,
                         sequenceAnimation = seqAnim,
-                        cornerRadius = if (it.image.image.height > 0) cornerRadius / it.image.image.height else 0.0
+                        cornerRadius = if (target.rotation == null && it.image.image.height > 0) cornerRadius / it.image.image.height else 0.0
                     )
                     elementShaders.add(elementShader)
                     val component = image(target.identifier(elementShader, ascent, fileName)) {
@@ -241,10 +243,12 @@ class PopupLayout(
                         comp
                     }
                     list += component.toPixelComponent(pixel.x + xOffset)
+                    rotations.add(ImageRotation.glyphs(target, layout.align, it, height, pixel.x + xOffset, ascent, elementShader,
+                        parent.imageKey, { array }, { parent.newChar }, parent::getOrCreateSpace))
                 }
                 return ImageComponent(this, parentComponent, list, children.entries.associate {
                     it.key to it.value.toComponent()
-                })
+                }, rotations)
             }
             ImageRenderer(
                 target,

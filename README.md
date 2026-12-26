@@ -2,210 +2,209 @@
 
 ![BetterHud](https://github.com/toxicity188/BetterHud/assets/114675706/ccbf4bd3-9133-44ee-b277-985eae4349ae)
 
-# BetterHud (Форк с клиентскими шейдерными анимациями)
+# BetterHud (Client-Side Shader Animations Fork)
 
-[🇷🇺 Русская версия](README.md) | [🇬🇧 English version](README_EN.md)
 
-[Репозиторий форка](https://github.com/KeylHenrih/BetterHUD-fork) | [Оригинальный репозиторий (Upstream)](https://github.com/toxicity188/BetterHud)
+[Original Fork Repository](https://github.com/KeylHenrih/BetterHUD-fork) | [Original Repository (Upstream)](https://github.com/toxicity188/BetterHud)
 
-[![Лицензия: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-[![Статус сборки](https://img.shields.io/github/actions/workflow/status/KeylHenrih/BetterHUD-fork/gradle.yml?branch=client-animations&style=for-the-badge&logo=github)](https://github.com/KeylHenrih/BetterHUD-fork/actions)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+[![Build Status](https://img.shields.io/github/actions/workflow/status/KeylHenrih/BetterHUD-fork/gradle.yml?branch=client-animations&style=for-the-badge&logo=github)](https://github.com/KeylHenrih/BetterHUD-fork/actions)
 
 </div>
 
 ---
 
-Форк [toxicity188/BetterHud](https://github.com/toxicity188/BetterHud) (MIT, © 2024–2025 toxicity188), в котором анимации попапов и полос прогресса считаются на GPU клиента через Core Shaders.
+A fork of [KeylHenrih/BetterHud](https://github.com/KeylHenrih/BetterHUD-fork) of [toxicity188/BetterHud](https://github.com/toxicity188/BetterHud) (MIT, © 2024–2025 toxicity188) that offloads popup and progress bar animations to the client's GPU using Core Shaders.
 
-## Что нужно знать
+## Good to Know
 
-- Форк полностью заменяет оригинальный плагин. Не запускайте оба JAR-файла одновременно.
-- При `animation-mode: server` и для игроков Bedrock Edition поведение совпадает с оригинальным BetterHud.
-- Базовые анимации проверены в реальном клиенте на Minecraft 26.1.2; новые возможности форка (TAB-шейдер, `corner-radius`) — на Minecraft 26.3 (подробности в разделе «Статус тестирования»).
+- This fork is a drop-in replacement for the original plugin. Do **not** run both JARs at the same time.
+- With `animation-mode: server` (and for Bedrock Edition players), it behaves identically to upstream BetterHud.
+- Core animations have been tested in-game on Minecraft 26.1.2; newer fork features (the TAB shader and `corner-radius`) were tested on Minecraft 26.3. See the [Testing Status](#testing-status) section for details.
 
-## Что добавлено
+## What's New
 
-- **Анимации на GPU (144+ FPS).** Перемещение, прозрачность и заполнение полос считаются в вершинных шейдерах (`text.vsh`, `text.fsh`) по `GameTime` на каждом кадре, а не 20 раз в секунду.
-- **Точный цвет текста.** `text-client-mode: exact` передаёт полный 24-битный RGB, включая hex-цвета MiniMessage, градиенты и плейсхолдеры, без палитр.
-- **Цветная тень.** `text-shadow-mode: dual` выводит две копии текста (тень и сам текст) и сохраняет оба цвета независимо от Z-буфера.
-- **Раздельные диспетчерские ID.** Клиентские и серверные лейауты используют отдельные пулы ID (1024, занято меньше 6%) и отдельные шрифты `_client.json`, поэтому режим можно выбрать для каждого игрока.
-- **Переключение на лету.** `/hud animation-mode <player|self> <client|server|auto>` меняет режим попапов без перезагрузки. Режим игрока и определение Bedrock (GeyserMC / Floodgate) действуют только на попапы. Постоянные элементы HUD (`ImageType.LISTENER`, `LOOP`) собираются в один лейаут по `animation-mode` из `shader.yml`.
-- **Оформление окна TAB (Minecraft 26.3+).** Переопределённый core-шейдер `gui` скругляет внешние углы панели списка игроков и убирает фоновые полосы под никами, оставляя одну сплошную заливку. Управляется опциями `tab-solid-background`, `tab-rounded-corners` и `tab-corner-radius` в `shader.yml`.
-- **Скругление углов HUD-картинок.** Для любого изображения из `images/*.yml` можно задать `corner-radius: <px>` (по умолчанию `0` — выключено). Скругление выполняется шейдером `text` с антиалиасингом (SDF) и масштабируется вместе с картинкой; пример:
+- **GPU-Accelerated Animations (144+ FPS).** Movement, opacity, and bar fills are calculated inside vertex shaders (`text.vsh`, `text.fsh`) using `GameTime` on every frame instead of being pushed 20 times a second from the server.
+- **Exact Text Colors.** `text-client-mode: exact` passes through full 24-bit RGB—including MiniMessage hex colors, gradients, and placeholders—with zero palette quantization.
+- **Colored Shadows.** `text-shadow-mode: dual` renders two copies of the text (shadow + foreground) so both colors are preserved regardless of the Z-buffer.
+- **Separate Dispatch ID Pools.** Client and server layouts use isolated ID pools (1024 available, under 6% used) and separate `_client.json` fonts, allowing per-player mode switching.
+- **On-the-Fly Switching.** `/hud animation-mode <player|self> <client|server|auto>` changes popup modes without a reload. Note that per-player modes and Bedrock detection (GeyserMC / Floodgate) only apply to popups; persistent HUD elements (`ImageType.LISTENER`, `LOOP`) share a single layout driven by `animation-mode` in `shader.yml`.
+- **TAB List Styling (Minecraft 26.3+).** An overridden `gui` core shader rounds the outer corners of the player list panel and strips the individual row backgrounds in favor of a single solid fill. Controlled via `tab-solid-background`, `tab-rounded-corners`, and `tab-corner-radius` in `shader.yml`.
+- **Rounded Corners for HUD Images.** Any image in `images/*.yml` can specify `corner-radius: <px>` (default `0`, disabled). Rounding is handled in the `text` shader with SDF anti-aliasing and scales cleanly with the image. Example:
   ```yaml
   hudui_frame:
     type: single
     corner-radius: 4
     file: "huds/hudui/frame.png"
   ```
-  Работает для `single`, `listener` и `sequence`, в том числе в попапах и для `children`-изображений. В клиентском режиме `listener` скругляются все четыре угла видимой заполненной части на каждом значении прогресса (`split-type: left`, `right`, `up`, `down`); при серверной нарезке скругление применяется к полосе до разбиения на кадры. `corner-radius` не отключает клиентские анимации попапов.
-- **Отладка.** При `debug: true` в `plugins/BetterHud/config.yml` (затем `/hud reload`) администраторам с правом `betterhud.admin` доступны `/hud debug-anim`, `/hud debug-popup`, `/hud debug-color`, `/hud debug-italic`. Описание команд ниже. Для зонда матриц `debug_probe_popup` нужен ещё `animation-debug-probe: true`.
+  Works for `single`, `listener`, and `sequence` types, including inside popups and `children` images. For client-mode `listener` bars, all four corners of the visible filled portion stay rounded at every progress step (`split-type: left`, `right`, `up`, `down`). In server-sliced mode, rounding is applied before the bar is split into frames. Enabling `corner-radius` does not disable client-side popup animations.
+- **Debugging Tools.** When `debug: true` is set in `plugins/BetterHud/config.yml` (followed by `/hud reload`), admins with `betterhud.admin` get access to `/hud debug-anim`, `/hud debug-popup`, `/hud debug-color`, and `/hud debug-italic` (details below). The `debug_probe_popup` matrix probe also requires `animation-debug-probe: true`.
 
 ---
 
-## Элементы HUD и полосы прогресса (Listener Bars)
+## HUD Elements & Progress Bars (Listener Bars)
 
-### Какие элементы работают в клиентском режиме (144+ FPS):
-Клиентский режим шейдеров поддерживает плавное аппаратное заполнение полос (прогрессбаров) типа `type: listener`:
-- **Полоса здоровья (Health Bar):** плавная интерполяция убывания и восполнения сердец/шкалы здоровья.
-- **Полоса голода (Food Bar):** плавное заполнение шкалы сытости.
-- **Полоса опыта (Experience Bar):** непрерывный рост прогресса уровня.
-- **Шкала воздуха (Air / Oxygen Bar):** плавное убывание запаса кислорода под водой.
-- **Пользовательские RPG-статы (Mana, Stamina, Energy, Shield):** любые прогрессбары, подключенные через числовые плейсхолдеры (`(number)string:player-mana`).
+### Supported in Client Mode (144+ FPS)
+Client-side shaders handle smooth, hardware-accelerated fills for `type: listener` progress bars:
+- **Health Bar:** smooth interpolation as hearts/health drain or regenerate.
+- **Food Bar:** fluid filling and draining of the hunger meter.
+- **Experience Bar:** seamless level progress updates.
+- **Air / Oxygen Bar:** smooth underwater oxygen depletion.
+- **Custom RPG Stats (Mana, Stamina, Energy, Shield):** any bar wired up to numeric placeholders (e.g., `(number)string:player-mana`).
 
-### Как определяется режим:
-1. В файле конфигурации изображения (`images/<name>.yml`) указан `type: listener`.
-2. Если в секции `setting:` или на верхнем уровне задан `mode: client` (или глобально `animation-mode: client` / `hybrid`), изображение не нарезается на 25–200 отдельных спрайтов, а генерируется как единая текстура (`_client.png`).
-3. Сервер передаёт в цветах вершин `Color.g` (значение `from`), `Color.b` (значение `to`) и `Color.r` (тик старта `tStart`). Вершинный шейдер интерполирует отсечение текстуры (`hudFill.x`) по внутриигровому `GameTime` с выбранной функцией сглаживания (`linear`, `ease_out_cubic`, `ease_out_quad` и др.).
+### How the Mode is Decided
+1. The image config (`images/<name>.yml`) uses `type: listener`.
+2. If `mode: client` is set under `setting:` or at the top level (or globally via `animation-mode: client` / `hybrid`), BetterHud skips slicing the image into 25–200 sprites and generates a single texture (`_client.png`) instead.
+3. The server encodes `from` (`Color.g`), `to` (`Color.b`), and the start tick `tStart` (`Color.r`) into vertex colors. The vertex shader then interpolates the texture clip (`hudFill.x`) against `GameTime` using your chosen easing function (`linear`, `ease_out_cubic`, `ease_out_quad`, etc.).
 
-### Что остаётся в серверном режиме (SERVER):
-- **Дискретные иконки (Sequence):** спрайты с дискретными кадрами или раздельные иконки сердец без плавного среза.
-- **Головы игроков (Head):** скины игроков рендерятся сервером, так как не поддерживают шейдерную UV-модификацию.
-- **Текстовые счётчики (Числа HP/Маны):** числовые плейсхолдеры (`HP: 18/20`) обновляются с частотой тиков сервера (20 TPS), в то время как графическая полоска под ними движется с частотой кадров монитора (144+ FPS).
-- **Статические фоны (Single):** фоновые подложки баров (`empty_bar.png`), не требующие динамического заполнения.
+### What Stays on the Server (SERVER Mode)
+- **Discrete Icons (`Sequence`):** frame-by-frame sprites or individual heart icons that don't use a smooth clip.
+- **Player Heads (`Head`):** rendered server-side because dynamic skins don't support shader UV modifications.
+- **Text Counters (HP/Mana numbers):** numeric placeholders (`HP: 18/20`) still tick at the server rate (20 TPS), while the graphical bar underneath glides at your monitor's refresh rate (144+ FPS).
+- **Static Backgrounds (`Single`):** bar backplates (`empty_bar.png`) that don't animate dynamically.
 
 ---
 
-## Статус тестирования
+## Testing Status
 
 > [!NOTE]
-> **Фактический статус проверок:**
-> - **Проверено в игре:** Базовые анимации проверены на **Minecraft 26.1.2** (сервер Purpur 26.1.2, ванильный клиент и сборка Fabulously Optimized, **GUI scale 2 и 3**). Возможности fork.8+ (оформление TAB, `corner-radius` HUD-картинок и listener-полос, попапы) проверены на **Minecraft 26.3** (Paper 26.3, Fabulously Optimized).
-> - **Fabulously Optimized (Sodium, Iris):** Сборка Fabulously Optimized (Sodium, Iris) с обычными ресурспаками работает корректно. Поведение со сторонними шейдерпаками Iris/OptiFine, переопределяющими пайплайн рендеринга текста, не проверялось; при возникновении артефактов переключите игрока в серверный режим командой `/hud animation-mode self server`.
-> - **Bedrock Edition (Geyser / Floodgate):** Логика автоматического выбора серверного варианта для игроков Bedrock реализована, но с реальным Bedrock-клиентом не тестировалась.
-> - **Остальные оверлеи Minecraft:** Оверлеи `betterhud_1_21_4`, `betterhud_1_21_6`, `betterhud_26_2`, `betterhud_26_3` проверены синтаксически через автоматические компиляционные тесты (`ShaderLintTest` / `glslangValidator`); в реальном клиенте этих версий они не запускались.
+> **Actual verification status:**
+> - **Verified in-game:** Core animations were tested on **Minecraft 26.1.2** (Purpur 26.1.2 server, vanilla client and Fabulously Optimized, **GUI scale 2 & 3**). Features from fork.8+ (TAB styling, `corner-radius` for HUD images and listener bars, popups) were tested on **Minecraft 26.3** (Paper 26.3, Fabulously Optimized).
+> - **Fabulously Optimized (Sodium, Iris):** Works cleanly with standard resource packs. Third-party Iris/OptiFine shader packs that override the text rendering pipeline haven't been tested; if you hit visual artifacts, switch the affected player to server mode with `/hud animation-mode self server`.
+> - **Bedrock Edition (Geyser / Floodgate):** Automatic fallback to server mode for Bedrock players is implemented, though it hasn't been tested with a live Bedrock client yet.
+> - **Other Minecraft Overlays:** The `betterhud_1_21_4`, `betterhud_1_21_6`, `betterhud_26_2`, and `betterhud_26_3` overlays pass automated shader syntax/compile checks (`ShaderLintTest` / `glslangValidator`), but haven't been run in-game on those versions.
 
 ---
 
-## Настройка (`shader.yml`)
+## Configuration (`shader.yml`)
 
-Параметры клиентских анимаций настраиваются в файле `plugins/BetterHud/shader.yml`:
+Client-side animation settings live in `plugins/BetterHud/shader.yml`:
 
 ```yaml
-# Режим выполнения анимаций:
-# - client: вычисления в клиентских вершинных шейдерах (где поддерживается).
-# - server: классический серверный рендеринг (100% ванильная совместимость).
-# - hybrid: клиентский режим для Java-игроков и серверный режим для Bedrock-игроков (Floodgate/Geyser). Реализовано, в реальном клиенте с Bedrock не проверялось.
+# Animation execution mode:
+# - client: compute in client vertex shaders (where supported).
+# - server: classic server-side rendering (100% vanilla compatible).
+# - hybrid: client mode for Java players, server mode for Bedrock players (Floodgate/Geyser). Implemented, not yet tested on a live Bedrock client.
 animation-mode: client
 
-# Режим отображения текста в клиентских попапах:
-# - exact: честный 24-битный RGB без палитры и квантования цвета.
-# - off: серверный рендеринг текста (20 тиков/сек).
+# Text rendering mode for client-side popups:
+# - exact: true 24-bit RGB without palette quantization.
+# - off: server-side text rendering (20 TPS).
 text-client-mode: exact
 
-# Режим тени текста в клиентских попапах:
-# - dual: вывод двух копий (слой тени + слой текста) с точными цветами текста и тени.
-# - off: вывод текста в одну копию без тени (экономит вершины буфера).
+# Text shadow mode for client-side popups:
+# - dual: renders two copies (shadow layer + text layer) with exact colors for both.
+# - off: single-copy text without a shadow (saves vertex buffer space).
 text-shadow-mode: dual
 
-# Поведение при невозможности отобразить тень (например, длительность превышает окно M=120):
-# - exact: плавная клиентская анимация с точным цветом текста, но без тени.
-# - server: серверный рендеринг с ванильной тенью (20 тиков/сек).
+# Fallback behavior when a shadow can't be rendered (e.g., duration exceeds the M=120 window):
+# - exact: smooth client animation with exact text colors, but no shadow.
+# - server: server-side rendering with vanilla shadows (20 TPS).
 text-shadow-fallback: exact
 
-# Безопасное резервное копирование и обновление папки plugins/BetterHud/shaders при старте/reload.
-# При включении старые шейдеры переименовываются в shaders.bak-<время> (сохраняется до 3 копий).
-# По умолчанию: false
+# Safe backup and refresh of plugins/BetterHud/shaders on startup/reload.
+# When enabled, existing shaders are renamed to shaders.bak-<timestamp> (keeps up to 3 backups).
+# Default: false
 delete-shaders-on-start: false
 
-# Максимальное упреждение тиков (lookahead) для компенсации сетевого пинга игрока.
+# Maximum tick lookahead to compensate for player network latency.
 animation-lookahead-max: 5
 
-# Замедление анимаций для отладки (1.0 = нормальная скорость).
+# Slow-motion multiplier for debugging animations (1.0 = normal speed).
 animation-debug-slowmo: 1.0
 
-# Включение отладочного зонда и тестовой матрицы цветов (только для разработки).
+# Enables the debug probe and color test matrix (development only).
 animation-debug-probe: false
 
-# Оформление окна TAB (Minecraft 26.3+):
-# - tab-solid-background: убирает фон строк игроков (сплошная заливка панели).
-# - tab-rounded-corners: скругляет внешние углы панели (нижние — при наличии footer).
-# - tab-corner-radius: радиус скругления в GUI-пикселях (0..16, 0 отключает).
+# TAB list window styling (Minecraft 26.3+):
+# - tab-solid-background: removes individual player row backgrounds (solid panel fill).
+# - tab-rounded-corners: rounds the outer corners of the panel (bottom corners if a footer is present).
+# - tab-corner-radius: corner radius in GUI pixels (0..16, 0 disables).
 tab-solid-background: true
 tab-rounded-corners: true
 tab-corner-radius: 4
 ```
 
 > [!TIP]
-> **Обновление шейдеров (`delete-shaders-on-start`):**
-> Если установить параметр в `true`, плагин при старте или перезагрузке автоматически создаст резервную копию `shaders.bak-<время>` (хранится не более 3 архивов) и извлечёт чистые шаблоны шейдеров. По умолчанию значение `false`, чтобы не затронуть пользовательские модификации шейдеров.
+> **Refreshing Shaders (`delete-shaders-on-start`):**
+> Setting this to `true` makes the plugin automatically back up your current folder to `shaders.bak-<timestamp>` (retaining up to 3 archives) and extract fresh shader templates on startup or reload. It defaults to `false` so your custom edits stay safe.
 
 ---
 
-## Известные ограничения (Known Limitations)
+## Known Limitations
 
-1. **Ограничение длительности для тени (`text-shadow-mode: dual`):**
-   - В схеме dual используются диапазоны альфы от 1 до M (текст) и от M+1 до 2M (тень), что накладывает ограничение: 2M не больше 240 (меньше 255).
-   - Максимальная длительность клиентского попапа с тенью составляет около 115 тиков (M не больше 120).
-   - Попапы большей длительности автоматически следуют политике `text-shadow-fallback` (`exact` без тени либо `server` с частотой 20 Hz).
-2. **Форматирование и стили текста:**
-   - Стили `bold` и `italic` полностью поддерживаются (скос italic компенсируется в GLSL-шейдере).
-   - Стили `underlined`, `strikethrough` и `obfuscated`: при обнаружении таких стилей (`<u>`, `<st>`, `<obf>`) лейаут автоматически переводится в серверный режим с предупреждением в консоли (fallback to server), исключая артефакты геометрии линий шрифта ванильного рендерера.
-3. **Канал прозрачности тени:**
-   - Ванильный генератор компонентов Minecraft отсекает альфа-канал цвета текста (альфа всегда 255). В теневом кваде передаётся только RGB; кастомная прозрачность тени игнорируется.
-4. **Количество вершин в режиме dual:**
-   - Режим dual генерирует две копии строки для каждого текста с тенью, что удваивает число вершин буфера для таких строк.
-5. **Головы игроков (Player Heads):**
-   - Головы игроков рендерятся на сервере (`[SERVER]`) из-за динамической загрузки скинов по сети Mojang.
+1. **Duration Cap for Shadows (`text-shadow-mode: dual`):**
+   - The dual scheme splits alpha ranges into `1..M` (text) and `M+1..2M` (shadow), which caps `2M` at `240` (under `255`).
+   - That limits client-side popups with shadows to roughly 115 ticks (`M <= 120`).
+   - Longer popups automatically follow `text-shadow-fallback` (`exact` without a shadow, or `server` at 20 Hz).
+2. **Text Formatting & Styles:**
+   - `bold` and `italic` are fully supported (italic slant is compensated for inside the GLSL shader).
+   - `underlined`, `strikethrough`, and `obfuscated`: when `<u>`, `<st>`, or `<obf>` tags are detected, the layout falls back to server mode with a console warning to avoid vanilla font-line geometry glitches.
+3. **Shadow Alpha Channel:**
+   - Minecraft's vanilla component generator strips the alpha channel from text colors (alpha is always `255`). Only RGB is passed to the shadow quad; custom shadow transparency is ignored.
+4. **Vertex Count in Dual Mode:**
+   - Because dual mode draws two copies of every shadowed string, it doubles the vertex buffer usage for those lines.
+5. **Player Heads:**
+   - Rendered on the server (`[SERVER]`) due to dynamic skin fetching over Mojang's network.
 6. **Bedrock Edition (Geyser / Floodgate):**
-   - Клиенты Bedrock не поддерживают Java Edition Core Shaders и автоматически получают серверный рендеринг.
+   - Bedrock clients don't support Java Edition Core Shaders and are automatically routed to server-side rendering.
 
 ---
 
-## Команды администратора
+## Admin Commands
 
-- `/hud popup show <player|all> <popup>`: Отображение указанного попапа игроку или всем игрокам (например `/hud popup show all damage_indicator_1` или `/hud popup show Keyl item_pickup`).
-- `/hud animation-mode <self|player> [client|server|auto]`: Запрос или переключение режима анимаций для себя или конкретного игрока без перезагрузки сервера (действует на попапы; элементы HUD подчиняются глобальному `animation-mode` из `shader.yml`).
-  - `auto`: Клиентский режим для Java Edition, серверный режим для Bedrock Edition.
-  - `server`: Принудительный классический серверный рендеринг (20 TPS).
-  - `client`: Принудительный клиентский режим на GPU (144+ FPS).
-- `/hud reload`: Безопасная перезагрузка конфигурации BetterHud и пересборка ресурс-паков шейдеров.
+- `/hud popup show <player|all> <popup>`: Shows a popup to a player or everyone (e.g., `/hud popup show all damage_indicator_1` or `/hud popup show Keyl item_pickup`).
+- `/hud animation-mode <self|player> [client|server|auto]`: Checks or toggles the animation mode for yourself or another player without reloading. (Applies to popups; persistent HUD elements follow the global `animation-mode` in `shader.yml`.)
+  - `auto`: client mode for Java Edition, server mode for Bedrock Edition.
+  - `server`: forces classic server-side rendering (20 TPS).
+  - `client`: forces GPU client-side mode (144+ FPS).
+- `/hud reload`: Safely reloads BetterHud configs and rebuilds the shader resource packs.
 
-### Команды отладки (требуют `betterhud.admin` и `debug: true` в `config.yml`):
+### Debug Commands (requires `betterhud.admin` and `debug: true` in `config.yml`)
 > [!NOTE]
-> Для использования отладочных команд установите `debug: true` в `plugins/BetterHud/config.yml` и примените `/hud reload`.
-> Для аппаратного зонда матриц (`debug_probe_popup`) требуется ключ `animation-debug-probe: true`. Для замеров скоса курсива (`debug_italic_popup`) требуется `debug: true`.
+> Set `debug: true` in `plugins/BetterHud/config.yml` and run `/hud reload` to enable these.
+> The hardware matrix probe (`debug_probe_popup`) also needs `animation-debug-probe: true`, while the italic slant test (`debug_italic_popup`) only needs `debug: true`.
 
-- `/hud debug-anim [player|all]`: Просмотр дерева зарегистрированных элементов HUD, их режима (`[CLIENT]` или `[SERVER]`), делителей M и значений lookahead альфы.
-- `/hud debug-popup <popup> [hold|stop]`: Вызов и удержание попапа на экране для визуального анализа (`hold` — удерживать бесконечно, `stop` — скрыть).
-- `/hud debug-color <#hex>`: Проверка точного формата цвета.
-- `/hud debug-italic`: Вызов тестового попапа `debug_italic_popup` для проверки курсива.
+- `/hud debug-anim [player|all]`: Prints the registered HUD element tree along with each element's mode (`[CLIENT]`/`[SERVER]`), `M` divisor, and alpha lookahead values.
+- `/hud debug-popup <popup> [hold|stop]`: Spawns and holds a popup on screen for visual inspection (`hold` keeps it up indefinitely, `stop` hides it).
+- `/hud debug-color <#hex>`: Verifies exact color formatting.
+- `/hud debug-italic`: Spawns the `debug_italic_popup` test popup to check italic rendering.
 
 ---
 
-## Сборка из исходного кода
+## Building from Source
 
-### Требования
-- JDK 25 или новее (например, Eclipse Adoptium Temurin 25 или OpenJDK 26)
+### Requirements
+- JDK 25 or newer (e.g., Eclipse Adoptium Temurin 25 or OpenJDK 26)
 - Git
 
-### Команды сборки
+### Build Commands
 ```bash
-# Клонирование репозитория форка
+# Clone the fork
 git clone https://github.com/KeylHenrih/BetterHUD-fork.git
 cd BetterHUD-fork
 
-# Сборка всех модулей и запуск тестов
+# Build all modules and run tests
 ./gradlew build --no-daemon
 
-# Сборка готового плагина для Bukkit / Paper / Purpur
+# Build the Bukkit / Paper / Purpur plugin JAR
 ./gradlew :bootstrap:bukkit:shadowJar --no-daemon
 
-# Собранный файл: build/libs/BetterHud-bukkit-2.2.0-fork.13.jar
+# Output JAR: build/libs/BetterHud-bukkit-2.2.0-fork.13.jar
 ```
 
 ---
 
-## Техническая спецификация архитектуры
+## Architecture & Technical Specs
 
-Подробное описание математики синхронизации времени ($M$, $L$, lookahead), битовых масок квадов, генерации GLSL-кода и архитектуры диспетчерских ID приведено в документе [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
-Рекомендации по выбору периодов для loop-анимаций и таблица делителей 24000 приведены в документе [docs/ANIMATIONS.md](docs/ANIMATIONS.md).
+For the math behind time synchronization ($M$, $L$, lookahead), quad bitmasks, GLSL code generation, and the dispatch ID architecture, see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+For guidance on picking loop animation periods and a table of divisors of `24000`, see [docs/ANIMATIONS.md](docs/ANIMATIONS.md).
 
 ---
 
-## Лицензия
+## License
 
-- Оригинальный проект: [BetterHud](https://github.com/toxicity188/BetterHud) (автор toxicity188).
-- Распространяется под лицензией [MIT License](LICENSE).
+- Original project: [BetterHud](https://github.com/toxicity188/BetterHud) by toxicity188.
+- Licensed under the [MIT License](LICENSE).
 - Copyright © 2024–2025 toxicity188.
-- Модификации форка: Copyright © 2026 KeylHenrih.
+- Fork modifications: Copyright © 2026 KeylHenrih.

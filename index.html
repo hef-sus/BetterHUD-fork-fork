@@ -33,6 +33,7 @@ dialog{color:var(--t);width:min(640px,94vw);padding:18px}dialog::backdrop{backgr
 @media(max-width:900px){html,body{height:auto}main{grid-template-columns:minmax(0,1fr)}.panel{max-height:80vh}}
 #stage .guide{left:calc(50% - 91px);bottom:0;width:182px;height:22px;border:1px solid #bbb;background:repeating-linear-gradient(90deg,#bbb 0 1px,#0007 1px 20px);pointer-events:none}
 #stage .tablist{left:calc(50% - 55px);top:10px;width:110px;height:34px;background:#0008}#rot{width:180px;height:24px;cursor:pointer}
+#cm{position:fixed;z-index:50;min-width:180px;background:var(--p);border:1px solid var(--l);border-radius:8px;padding:4px;box-shadow:0 8px 24px #0006}#cm button{display:block;width:100%;text-align:left;background:none;border:0}#cm button:hover,#cm button:focus{background:var(--s);color:var(--a)}
 </style>
 <header><h1>BetterHud editor</h1><small title="◆ marks features only in this custom fork">for custom fork 2.2.0-fork.13 · ◆ fork only</small><span id="msg" role="status"></span><button id="un">Undo</button><button id="re">Redo</button><button id="chk">Check errors</button><button id="rst">New project</button><button id="th">Dark theme</button><button id="up">Upload</button><button id="exp" class="pri">Export zip</button></header>
 <main><aside class="panel"><nav id="tabs"></nav><div id="new" class="bar"><input id="nn" placeholder="New name"><button id="add">Add</button></div><div id="list"></div></aside>
@@ -40,6 +41,7 @@ dialog{color:var(--t);width:min(640px,94vw);padding:18px}dialog::backdrop{backgr
 <div id="grid" hidden><label class="drop" data-mode="assets"><b>Drop images and fonts here</b><span>or click to choose files</span><input id="fa" class="vh" type="file" multiple accept=".png,.ttf,.otf,.zip"></label><div id="cards"></div></div></section>
 <section class="panel"><div class="bar"><button id="vf">Properties</button><button id="vy">YAML</button></div><div id="insp"></div></section></main>
 <dialog id="rd" aria-label="Error check"><b>Error check</b><div id="report"></div><button onclick="this.closest('dialog').close()">Close</button></dialog>
+<div id="cm" role="menu" hidden></div><dialog id="qd" aria-labelledby="qt"><p id="qt"></p><input id="qi"> <button id="ok" class="pri">OK</button> <button id="qc">Cancel</button></dialog>
 <dialog id="dlg" aria-label="Upload"><div class="zones">
 <div class="drop" data-mode="plugin"><b>BetterHud plugin folder</b><span>Drop your plugins/BetterHud folder or a zip of it. This replaces the current project.</span><label class="btn">Choose folder<input id="fd" class="vh" type="file" webkitdirectory></label><label class="btn">Choose zip<input id="fz" class="vh" type="file" accept=".zip"></label></div>
 <label class="drop" data-mode="assets"><b>Assets and files</b><span>Drop images, fonts or YAML files, or click to choose. They are added to your project.</span><input id="fi" class="vh" type="file" multiple></label></div><button id="cl">Close</button></dialog>
@@ -67,7 +69,7 @@ function setMany(list){change(()=>{const d=load(cur.path);for(const[keys,v]of li
 const set=(k,v)=>setMany([[k,v]]);
 
 const url=p=>{const b=F[p];if(!(b instanceof Uint8Array))return;if(!urls.has(b))urls.set(b,URL.createObjectURL(new Blob([b],{type:'image/png'})));return urls.get(b)};
-function node(parent,x,y,keys,vals,tag='div'){const n=el(tag);Object.assign(n.style,{left:x+'px',top:y+'px'});parent.append(n);if(keys){n.className='d'+(String(keys)==sel?.id?' sel':'');n.onpointerdown=e=>{e.preventDefault();e.stopPropagation();document.activeElement?.blur();sel={id:String(keys),keys,x:vals[0],y:vals[1]};const sx=e.clientX,sy=e.clientY;n.setPointerCapture(e.pointerId);n.classList.add('sel');let dx=0,dy=0;n.onpointermove=m=>{dx=Math.round((m.clientX-sx)/zoom);dy=Math.round((m.clientY-sy)/zoom);n.style.translate=dx+'px '+dy+'px'};n.onpointerup=()=>{n.onpointermove=null;if(dx||dy)move(dx,dy);else draw()}}}return n}
+function node(parent,x,y,keys,vals,tag='div'){const n=el(tag);Object.assign(n.style,{left:x+'px',top:y+'px'});parent.append(n);if(keys){n.ctx={t:'el',k:keys.at(-1)=='pixel'?keys.slice(0,-1):keys};n.className='d'+(String(keys)==sel?.id?' sel':'');n.onpointerdown=e=>{if(e.button)return;e.preventDefault();e.stopPropagation();document.activeElement?.blur();sel={id:String(keys),keys,x:vals[0],y:vals[1]};const sx=e.clientX,sy=e.clientY;n.setPointerCapture(e.pointerId);n.classList.add('sel');let dx=0,dy=0;n.onpointermove=m=>{dx=Math.round((m.clientX-sx)/zoom);dy=Math.round((m.clientY-sy)/zoom);n.style.translate=dx+'px '+dy+'px'};n.onpointerup=()=>{n.onpointermove=null;if(dx||dy)move(dx,dy);else draw()}}}return n}
 function move(dx,dy){sel.x+=dx;sel.y+=dy;setMany([[[...sel.keys,'x'],sel.x],[[...sel.keys,'y'],sel.y]])}
 
 function picture(parent,e,x,y,keys){const def=find('images',e.name)||{};let f=def.file||def.files?.[0];f=String(f||'').split(':')[0];const src=url('assets/'+f);const n=node(parent,x,y,keys,[e.x||0,e.y||0]);n.style.zIndex=e.layer||0;
@@ -127,10 +129,10 @@ const HINT={huds:{layouts:{},default:true,tick:1},tabs:{layouts:{},default:true,
 const SUB={rotation:'[papi:player_yaw]','rotation-duration':4,'rotation-easing':'ease_out_quad','rotation-offset':0,'rotation-reversed':false,'rotation-mode':'server','rotation-steps':72,follow:'','cancel-if-follower-not-exists':false,x:0,y:0,scale:1,layer:0,pattern:'[health]',align:'center',color:'#FFFFFF',outline:true,pixel:{x:0,y:0},gui:{x:50,y:50},conditions:{1:{first:'health',second:10,operation:'<='}},'placeholder-option':'',class:'health',delay:0,lazy:false,value:'',max:'',space:0,'split-width':0};
 const NUM={layouts:()=>({name:entries('layouts')[0]?.name||'',gui:{x:50,y:50},pixel:{x:0,y:0}}),images:()=>({name:entries('images')[0]?.name||'',x:0,y:0}),texts:()=>({name:entries('texts')[0]?.name||'',pattern:'Text',x:0,y:0}),heads:()=>({name:'my_head',x:0,y:0,pixel:2}),conditions:()=>SUB.conditions[1],triggers:()=>({class:'entity_attack'})};
 function field(k,v,keys){const del=el('button',{textContent:'×',title:'Delete '+k,onclick:e=>{e.preventDefault();set(keys,undefined)}});
-if(v&&typeof v=='object'){const d=el('details',{open:true},el('summary',{},k+' ',del));for(const[a,b]of Object.entries(v))d.append(field(a,b,[...keys,a]));d.append(adder(v,keys));return d}
+if(v&&typeof v=='object'){const d=el('details',{open:true},el('summary',{},k+' ',del));d.ctx={t:'el',k:keys};for(const[a,b]of Object.entries(v))d.append(field(a,b,[...keys,a]));d.append(adder(v,keys));return d}
 const opts=/^default-(tab|hud|popup)$/.test(keys.at(-2))?entries(keys.at(-2).slice(8)+'s').map(e=>e.name):k=='name'&&NUM[keys.at(-3)]&&keys.at(-3)!='heads'?entries(keys.at(-3)).map(e=>e.name):k=='type'?(keys.at(-2)=='animations'?['play_once','loop']:ENUM.type[kind]):ENUM[k];
 let i;if(opts){i=el('select');for(const o of new Set([...opts,v]))i.append(el('option',{value:o,textContent:o}));i.value=v}else i=el('input',{type:typeof v=='boolean'?'checkbox':typeof v=='number'?'number':'text',step:'any',value:v??'',checked:v===true});
-i.onchange=()=>set(keys,typeof v=='boolean'?i.checked:typeof v=='number'?+i.value:i.value);return el('div',{className:'row'},el('label',{textContent:FORK.test(k)?k+' ◆':k,title:FORK.test(k)?k+' (custom fork only)':k}),i,del)}
+i.onchange=()=>set(keys,typeof v=='boolean'?i.checked:typeof v=='number'?+i.value:i.value);return withCtx({t:'el',k:keys},'div',{className:'row'},el('label',{textContent:FORK.test(k)?k+' ◆':k,title:FORK.test(k)?k+' (custom fork only)':k}),i,del)}
 function adder(obj,keys){const last=keys.at(-1),box=el('div',{className:'row'});
 if(Array.isArray(obj)){box.append(el('button',{textContent:'Add item',onclick:()=>set([...keys,obj.length],/^default-/.test(last)&&entries(last.slice(8)+'s')[0]?.name||'')}));return box}
 if(NUM[last])box.append(el('button',{textContent:'Add '+last.slice(0,-1),onclick:()=>{let n=1;while(obj[n])n++;set([...keys,n],NUM[last]())}}));
@@ -139,7 +141,7 @@ box.append(i,el('datalist',{id},...Object.keys(hints).map(h=>el('option',{value:
 function inspector(){const box=$('insp');box.replaceChildren();if(!cur)return box.append('Select or add an item.');
 const t=el('textarea',{value:F[cur.path],spellcheck:false});t.onchange=()=>{try{Y.load(t.value);change(()=>F[cur.path]=t.value);say('')}catch(e){say(e.reason||e.message)}};
 const v=value();if(raw||!v)return box.append(el('div',{textContent:cur.path}),t);
-if(cur.name!=null){const r=el('input',{value:cur.name});r.onchange=()=>{const n=r.value.trim();if(!n||find(kind,n))return say('That name is taken or empty');change(()=>{const d=load(cur.path);d[n]=d[cur.name];delete d[cur.name];F[cur.path]=dump(d);cur={path:cur.path,name:n}})};
+if(cur.name!=null){const r=el('input',{value:cur.name});r.onchange=()=>renameEntry(cur.path,cur.name,r.value.trim());
 box.append(el('div',{className:'row'},el('label',{textContent:'Entry name'}),r),el('div',{className:'bar'},el('button',{textContent:'Duplicate',onclick:()=>create(cur.name+'_copy',value())}),el('button',{textContent:'Delete',onclick:()=>change(()=>{const d=load(cur.path);delete d[cur.name];Object.keys(d).length?F[cur.path]=dump(d):delete F[cur.path];cur=null})})))}
 for(const[k,x]of Object.entries(v))box.append(field(k,x,[k]));
 if(kind=='layouts')for(const s of['images','texts','heads'])if(!v[s])box.append(el('button',{textContent:'Add '+s.slice(0,-1),onclick:()=>set([s,1],NUM[s]())}));
@@ -150,8 +152,8 @@ const NAMES={huds:'HUDs',tabs:'Tabs ◆',layouts:'Layouts',images:'Images',texts
 function render(){const files=Object.keys(F).sort().filter(p=>/^(assets|fonts)\//.test(p)),A=kind=='assets';
 $('tabs').replaceChildren(...Object.keys(NAMES).map(k=>el('button',{className:k==kind?'on':'',onclick:()=>{kind=k;cur=sel=null;render()}},NAMES[k],el('span',{textContent:k=='assets'?files.length:entries(k).length}))));
 const L=$('list');L.replaceChildren();$('pv').hidden=A;$('grid').hidden=!A;$('new').hidden=A||kind=='other';
-if(A){cur=null;$('cards').replaceChildren(...files.map(p=>{const png=/\.png$/i.test(p),f=p.slice(p.indexOf('/')+1);return el('figure',{},png?el('img',{src:url(p),alt:''}):el('b',{textContent:'File'}),el('figcaption',{textContent:f,title:f}),el('div',{className:'bar'},png?el('button',{textContent:'Make image',onclick:()=>{const n=f.replace(/\.png$/i,'').replace(/[^\w-]/g,'_');if(find('images',n))return say('An image with that name already exists');kind='images';create(n,{type:'single',file:f})}}):'',el('button',{textContent:'Delete',onclick:()=>change(()=>delete F[p])})))}))}
-else{const all=entries(kind);if(!all.some(e=>e.path==cur?.path&&e.name==cur.name))cur=all[0];for(const e of all)L.append(el('button',{textContent:e.name??e.path,className:e.path==cur?.path&&e.name==cur.name?'on':'',onclick:()=>{cur=e;sel=null;render()}}));
+if(A){cur=null;$('cards').replaceChildren(...files.map(p=>{const png=/\.png$/i.test(p),f=p.slice(p.indexOf('/')+1);return withCtx({t:'asset',p},'figure',{},png?el('img',{src:url(p),alt:''}):el('b',{textContent:'File'}),el('figcaption',{textContent:f,title:f}),el('div',{className:'bar'},png?el('button',{textContent:'Make image',onclick:()=>{const n=f.replace(/\.png$/i,'').replace(/[^\w-]/g,'_');if(find('images',n))return say('An image with that name already exists');kind='images';create(n,{type:'single',file:f})}}):'',el('button',{textContent:'Delete',onclick:()=>change(()=>delete F[p])})))}))}
+else{const all=entries(kind);if(!all.some(e=>e.path==cur?.path&&e.name==cur.name))cur=all[0];for(const e of all)L.append(withCtx({t:'entry',p:e.path,n:e.name},'button',{textContent:e.name??e.path,className:e.path==cur?.path&&e.name==cur.name?'on':'',onclick:()=>{cur=e;sel=null;render()}}));
 for(const p in F)if(isY(p)&&kindOf(p)==kind&&load(p)==null)L.append(el('button',{textContent:'Broken YAML: '+p,onclick:()=>{cur={path:p,name:null};raw=true;inspector()}}))}
 $('vf').className=raw?'':'on';$('vy').className=raw?'on':'';inspector();draw()}
 
@@ -189,9 +191,52 @@ $('vf').onclick=()=>{raw=false;render()};$('vy').onclick=()=>{raw=true;render()}
 const label=()=>$('th').textContent=isDark()?'Light theme':'Dark theme';
 try{if(localStorage.bhTheme)document.documentElement.dataset.theme=localStorage.bhTheme}catch{}label();
 $('th').onclick=()=>{const t=isDark()?'light':'dark';document.documentElement.dataset.theme=t;try{localStorage.bhTheme=t}catch{}label()};
+let clip;
+const withCtx=(c,...a)=>Object.assign(el(...a),{ctx:c});
+const at=k=>k.reduce((o,x)=>o?.[x],value());
+const free=(o,k)=>{if(Array.isArray(o))return o.length;if(/^\d+$/.test(k)){let n=1;while(n in o)n++;return String(n)}let m=k,i=2;while(m in o)m=k+'_'+i++;return m};
+const unique=n=>{let m=n,i=2;while(find(kind,m))m=n+'_'+i++;return m};
+function ask(title,val){return new Promise(r=>{const d=$('qd');$('qt').textContent=title;$('qi').value=val;d.returnValue='';d.onclose=()=>r(d.returnValue=='ok'?$('qi').value.trim():'');d.showModal();$('qi').select()})}
+$('ok').onclick=()=>$('qd').close('ok');$('qc').onclick=()=>$('qd').close();$('qi').onkeydown=e=>{if(e.key=='Enter'){e.preventDefault();$('qd').close('ok')}};
+function remove(k){sel=null;set(k,undefined)}
+function copy(k){clip={parent:k.at(-2)||'',key:String(k.at(-1)),v:structuredClone(at(k))};say('Copied')}
+function paste(to){const v=structuredClone(clip.v);if(typeof v?.x=='number')v.x+=5;set([...to,free(at(to)||{},clip.key)],v)}
+function dup(k){copy(k);paste(k.slice(0,-1))}
+function replace(k,obj){change(()=>{const d=load(cur.path),f=cur.name==null?k:[cur.name,...k];if(!f.length){F[cur.path]=dump(obj);return}let o=d;for(const x of f.slice(0,-1))o=o[x];o[f.at(-1)]=obj;F[cur.path]=dump(d)})}
+function shift(k,by){const up=k.slice(0,-1),o=at(up),keys=Object.keys(o),i=keys.indexOf(String(k.at(-1))),j=i+by;if(j<0||j>=keys.length)return say('Already at the end');
+if(Array.isArray(o)||keys.every(x=>/^\d+$/.test(x))){const n=Array.isArray(o)?[...o]:{...o};[n[keys[i]],n[keys[j]]]=[n[keys[j]],n[keys[i]]];replace(up,n)}else{const a=Object.entries(o);[a[i],a[j]]=[a[j],a[i]];replace(up,Object.fromEntries(a))}}
+async function renameKey(k){const up=k.slice(0,-1),n=await ask('Rename key',k.at(-1));if(!n||n==k.at(-1))return;if(n in at(up))return say('That key exists');replace(up,Object.fromEntries(Object.entries(at(up)).map(([a,b])=>[a==k.at(-1)?n:a,b])))}
+function editFile(path,fn){const d=load(path);fn(d);Object.keys(d).length?F[path]=dump(d):delete F[path]}
+// renaming also updates every reference to the entry
+function renameEntry(path,old,n){if(!n||n==old)return;if(find(kind,n))return say('That name is taken');const users={layouts:['huds','tabs','popups'],images:['layouts'],texts:['layouts']}[kind]||[],sec=kind;
+change(()=>{editFile(path,d=>{const a=Object.entries(d);for(const[x]of a)delete d[x];for(const[x,v]of a)d[x==old?n:x]=v});
+for(const k of users)for(const u of entries(k)){const d=load(u.path);let hit=0;for(const r of Object.values(d[u.name]?.[sec]||{}))if(r?.name==old){r.name=n;hit=1}if(hit)F[u.path]=dump(d)}cur={path,name:n}})}
+async function moveEntry(path,name){let f=await ask('Move to file',path);if(!f||f==path)return;if(!isY(f))f+='.yml';if(!f.startsWith(kind+'/'))f=kind+'/'+f;if(f==path)return;const dst=load(f);if(F[f]&&!dst)return say('That file has broken YAML');
+change(()=>{const v=load(path)[name];editFile(path,d=>delete d[name]);F[f]=dump({...dst,[name]:v});cur={path:f,name}})}
+async function renameFile(path){const dir=/^(assets|fonts)\//.exec(path)?.[0]||'',n=await ask('Rename file',path.slice(dir.length)),to=dir+n;if(!n||to==path)return;if(F[to])return say('That file exists');
+change(()=>{F[to]=F[path];delete F[path];if(dir=='assets/')for(const u of entries('images')){const d=load(u.path),v=d[u.name],old=path.slice(7);let hit=0;const fix=x=>typeof x=='string'&&x.split(':')[0]==old?(hit=1,n+x.slice(old.length)):x;if(v.file)v.file=fix(v.file);if(Array.isArray(v.files))v.files=v.files.map(fix);if(hit)F[u.path]=dump(d)}if(cur?.path==path)cur=null})}
+function go(k,n){const e=entries(k).find(e=>e.name==n);if(!e)return say('Not found: '+n);kind=k;cur=e;sel=null;render()}
+function menu(x,y,items){const m=$('cm');items=items.filter(Boolean);if(!items.length)return;m.replaceChildren(...items.map(([t,f])=>el('button',{textContent:t,onclick:()=>{m.hidden=true;f()}})));m.hidden=false;m.style.left=Math.max(4,Math.min(x,innerWidth-m.offsetWidth-4))+'px';m.style.top=Math.max(4,Math.min(y,innerHeight-m.offsetHeight-4))+'px';m.firstChild.focus()}
+function actions(c){if(c.t=='el'){const k=c.k,v=at(k),up=k.at(-2),map=v&&typeof v=='object',num=/^\d+$/.test(k.at(-1)),shown=num&&['images','texts','heads'].includes(up);
+return[num&&v?.name&&up=='layouts'&&['Open layout',()=>go('layouts',v.name)],num&&v?.name&&(up=='images'||up=='texts')&&['Open '+up.slice(0,-1),()=>go(up,v.name)],
+['Copy',()=>copy(k)],['Cut',()=>{copy(k);remove(k)}],clip&&!clip.kind&&['Paste',()=>paste(map&&(clip.parent==k.at(-1)||clip.parent!=up)?k:k.slice(0,-1))],['Duplicate',()=>dup(k)],!num&&['Rename',()=>renameKey(k)],['Move up',()=>shift(k,-1)],['Move down',()=>shift(k,1)],
+shown&&['Bring forward',()=>set([...k,'layer'],(+v.layer||0)+1)],shown&&['Send back',()=>set([...k,'layer'],(+v.layer||0)-1)],['Delete',()=>remove(k)]]}
+if(c.t=='entry'){const{p,n}=c;if(n==null)return[['Rename file',()=>renameFile(p)],['Delete file',()=>change(()=>{delete F[p];cur=null})]];
+const val=()=>structuredClone(load(p)[n]);
+return[['Rename',async()=>renameEntry(p,n,await ask('Rename',n))],['Duplicate',()=>create(unique(n+'_copy'),val())],['Copy',()=>{clip={kind,key:n,v:val()};say('Copied')}],clip?.kind==kind&&['Paste',()=>create(unique(clip.key),structuredClone(clip.v))],['Move to file…',()=>moveEntry(p,n)],['Delete',()=>change(()=>{editFile(p,d=>delete d[n]);cur=null})]]}
+if(c.t=='asset')return[['Rename',()=>renameFile(c.p)],['Delete',()=>change(()=>delete F[c.p])]];
+if(c.t=='list')return[kind!='other'&&['New…',async()=>{const n=await ask('New name','');if(n){$('nn').value=n;$('add').click()}}],clip?.kind==kind&&['Paste',()=>create(unique(clip.key),structuredClone(clip.v))]];
+if(!cur)return[];const secs=kind=='layouts'?['images','texts','heads']:['huds','tabs','popups'].includes(kind)?['layouts']:[];
+return[...secs.map(x=>['Add '+x.slice(0,-1),()=>set([x,free(at([x])||{},'1')],NUM[x]())]),clip&&secs.includes(clip.parent)&&['Paste',()=>paste([clip.parent])]]}
+$('stage').ctx={t:'bg'};$('list').ctx={t:'list'};
+oncontextmenu=e=>{if(/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;let n=e.target;while(n&&!n.ctx)n=n.parentElement;if(!n)return;e.preventDefault();menu(e.clientX,e.clientY,actions(n.ctx))};
+addEventListener('pointerdown',e=>{if(!$('cm').contains(e.target))$('cm').hidden=true},true);
 $('fill').oninput=draw;$('rot').oninput=draw;try{$('gs').value=localStorage.bhScale||'3'}catch{}$('gs').onchange=()=>{try{localStorage.bhScale=$('gs').value}catch{}draw()};
 $('tk').oninput=()=>{T=+$('tk').value;pose()};$('play').onclick=()=>{if(timer){clearInterval(timer);timer=0}else{T=0;timer=setInterval(()=>{T=(T+1)%(+$('tk').max+1);pose()},50)}$('play').textContent=timer?'❚❚ Pause':'▶ Play'};$('zm').onchange=draw;
-onkeydown=e=>{if(/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()=='z'){e.preventDefault();return e.shiftKey?travel(future,past):travel(past,future)}
+onkeydown=e=>{if(e.key=='Escape')$('cm').hidden=true;if(/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)||document.querySelector('dialog[open]'))return;
+if(sel&&cur){const k=sel.keys.at(-1)=='pixel'?sel.keys.slice(0,-1):sel.keys,c=(e.ctrlKey||e.metaKey)&&e.key.toLowerCase();
+if(e.key=='Delete'||e.key=='Backspace'){e.preventDefault();return remove(k)}if(c=='c')return copy(k);if(c=='d'){e.preventDefault();return dup(k)}}
+if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()=='v'&&clip&&cur&&!clip.kind)return paste([clip.parent]);if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()=='z'){e.preventDefault();return e.shiftKey?travel(future,past):travel(past,future)}
 const d={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];if(d&&sel&&cur){e.preventDefault();const m=e.shiftKey?10:1;move(d[0]*m,d[1]*m)}};
 new ResizeObserver(fit).observe($('wrap'));
 idb.then(x=>{db=x;const done=()=>render();if(!db)return done();const q=db.transaction('s').objectStore('s').get('F');q.onsuccess=()=>{if(q.result)F=q.result;done()};q.onerror=done});

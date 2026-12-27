@@ -20,6 +20,7 @@ import kr.toxicity.hud.text.TextScale
 import kr.toxicity.hud.util.*
 import java.awt.AlphaComposite
 import java.awt.Font
+import java.awt.RenderingHints
 import java.awt.font.FontRenderContext
 import java.awt.image.BufferedImage
 import java.io.File
@@ -206,7 +207,7 @@ object TextManagerImpl : BetterHudManager, TextManager {
     }
     fun translate(locale: String, key: String) = translatableString[locale.uppercase()]?.get(key)
 
-    private fun createFont(dir: File?, scale: Int, useUnifont: Boolean) = if (!useUnifont) {
+    private fun createFont(dir: File?, scale: Int, useUnifont: Boolean, antialias: Boolean) = if (!useUnifont) {
         JavaBitmapProvider((dir?.inputStream()?.buffered()?.use {
             runCatching {
                 Font.createFont(Font.TRUETYPE_FONT, it)
@@ -223,7 +224,7 @@ object TextManagerImpl : BetterHudManager, TextManager {
             1,
             1,
             BufferedImage.TYPE_INT_ARGB
-        ).createGraphics().font).deriveFont(scale.toFloat()))
+        ).createGraphics().font).deriveFont(scale.toFloat()), antialias)
     } else {
         UnifontBitmapProvider(scale)
     }
@@ -257,9 +258,10 @@ object TextManagerImpl : BetterHudManager, TextManager {
         val defaultProvider = createFont(
             File(DATA_FOLDER, ConfigManagerImpl.defaultFontName).takeIf { it.exists() },
             configScale,
-            fontConfig.getAsBoolean("use-unifont", false)
+            fontConfig.getAsBoolean("use-unifont", false),
+            fontConfig.getAsBoolean("antialias", false)
         )
-        val parseDefault = parseTTFFont("", "default_$configScale", configScale, defaultProvider, resource.textures, emptyMap(), fontConfig.get("include")?.asArray()?.map {
+        val parseDefault = parseTTFFont("", "default_$configScale${if (fontConfig.getAsBoolean("antialias", false)) "_aa" else ""}", configScale, defaultProvider, resource.textures, emptyMap(), fontConfig.get("include")?.asArray()?.map {
             it.asString()
         }?.toSet(), fontConfig.getAsBoolean("merge-default-bitmap", true), fontConfig)()
         parseDefault.charWidth.forEach {
@@ -312,16 +314,18 @@ object TextManagerImpl : BetterHudManager, TextManager {
                 }
                 val scale = section.getAsInt("scale", 16)
 
+                val antialias = section.getAsBoolean("antialias", false)
                 val provider = createFont(
                     fontDir,
                     scale,
-                    section.getAsBoolean("use-unifont", false)
+                    section.getAsBoolean("use-unifont", false),
+                    antialias
                 )
                 suppliers += when (section.getAsString("type", "ttf").lowercase()) {
                     "ttf" -> {
                         parseTTFFont(
                             s,
-                            "${fontDir?.nameWithoutExtension ?: "default"}_$scale",
+                            "${fontDir?.nameWithoutExtension ?: "default"}_$scale${if (antialias) "_aa" else ""}",
                             scale,
                             provider,
                             resource.textures,
@@ -456,7 +460,7 @@ object TextManagerImpl : BetterHudManager, TextManager {
         fun provide(filter: (Int) -> Boolean, block: (CharImage) -> Unit)
     }
 
-    private class JavaBitmapProvider(private val targetFont: Font): FontBitmapProvider {
+    private class JavaBitmapProvider(private val targetFont: Font, private val antialias: Boolean): FontBitmapProvider {
         override val height: Int = (targetFont.size.toDouble() * 1.4).roundToInt()
         override fun provide(filter: (Int) -> Boolean, block: (CharImage) -> Unit) {
             unicodeRange.filter(filter).forEachAsync { char ->
@@ -466,8 +470,16 @@ object TextManagerImpl : BetterHudManager, TextManager {
                     BufferedImage.TYPE_INT_ARGB
                 ).apply {
                     createGraphics().run {
+                        if (antialias) {
+                            setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
+                            setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE)
+                        }
                         fill(targetFont.createGlyphVector(FRC, char.parseChar()).getOutline(0F, targetFont.size.toFloat()))
                         dispose()
+                    }
+                    //Minecraft hides very faint pixels but they would still widen the glyph
+                    if (antialias) for (x in 0..<width) for (y in 0..<height) {
+                        if (getRGB(x, y) ushr 24 < 32) setRGB(x, y, 0)
                     }
                 }.removeEmptyWidth()?.let {
                     block(CharImage(char, it.image))

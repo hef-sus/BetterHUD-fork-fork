@@ -38,11 +38,11 @@ dialog{color:var(--t);width:min(640px,94vw);padding:18px}dialog::backdrop{backgr
 </style>
 <header><h1>BetterHud editor</h1><small title="◆ marks features only in this custom fork">for custom fork 2.2.0-fork.13 · ◆ fork only</small><span id="msg" role="status"></span><button id="un">Undo</button><button id="re">Redo</button><button id="chk">Check errors</button><button id="rst">New project</button><button id="th">Dark theme</button><button id="up">Upload</button><button id="exp" class="pri">Export zip</button></header>
 <main><aside class="panel"><nav id="tabs"></nav><div id="new" class="bar"><input id="nn" placeholder="New name"><button id="add">Add</button></div><div id="list"></div></aside>
-<section class="panel"><div id="pv"><div class="bar"><b>Preview</b><label id="gsl">GUI scale <select id="gs"><option>2</option><option selected>3</option><option>4</option></select></label><label>Zoom <select id="zm"><option value="0">Fit</option><option value="2">2×</option><option value="4">4×</option></select></label><span id="anim" class="bar" hidden><button id="play">▶ Play</button><input id="tk" type="range" min="0" aria-label="Animation tick"><span id="tn"></span></span><label id="rl" hidden>Rotation <input id="rot" type="range" max="360" value="0"></label><label>Listener fill <input id="fill" type="range" value="75"></label></div><div id="wrap"><div id="stage"></div></div><p>Drag elements to move them. Hold right-click to pan. Scroll: up/down, Shift+scroll: left/right, Ctrl+scroll: zoom. Double-click empty space to reset.</p></div>
+<section class="panel"><div id="pv"><div class="bar"><b>Preview</b><label id="fsl" hidden>Sample text <input id="fsx" value="ABCDEFG abcdefg 0123456789"></label><label id="gsl">GUI scale <select id="gs"><option>2</option><option selected>3</option><option>4</option></select></label><label>Zoom <select id="zm"><option value="0">Fit</option><option value="2">2×</option><option value="4">4×</option></select></label><span id="anim" class="bar" hidden><button id="play">▶ Play</button><input id="tk" type="range" min="0" aria-label="Animation tick"><span id="tn"></span></span><label id="rl" hidden>Rotation <input id="rot" type="range" max="360" value="0"></label><label>Listener fill <input id="fill" type="range" value="75"></label></div><div id="wrap"><div id="stage"></div></div><p>Drag elements to move them. Hold right-click to pan. Scroll: up/down, Shift+scroll: left/right, Ctrl+scroll: zoom. Double-click empty space to reset.</p></div>
 <div id="grid" hidden><label class="drop" data-mode="assets"><b>Drop images and fonts here</b><span>or click to choose files</span><input id="fa" class="vh" type="file" multiple accept=".png,.ttf,.otf,.zip"></label><div id="cards"></div></div></section>
 <section class="panel"><div class="bar"><button id="vf">Properties</button><button id="vy">YAML</button></div><div id="insp"></div></section></main>
 <dialog id="rd" aria-label="Error check"><b>Error check</b><div id="report"></div><button onclick="this.closest('dialog').close()">Close</button></dialog>
-<div id="cm" role="menu" hidden></div><dialog id="qd" aria-labelledby="qt"><p id="qt"></p><input id="qi"> <button id="ok" class="pri">OK</button> <button id="qc">Cancel</button></dialog>
+<div id="cm" role="menu" hidden></div><dialog id="fk" aria-labelledby="fkt" style="max-width:440px"><b id="fkt">This config needs the custom fork</b><p>It uses settings (marked ◆) that normal BetterHud doesn’t have. Use this plugin build:<br><a href="https://github.com/hef-sus/BetterHUD-fork-fork" target="_blank" rel="noopener">https://github.com/hef-sus/BetterHUD-fork-fork</a></p><label><input type="checkbox" id="fkn"> Don’t show this again</label><div class="bar" style="margin-top:12px"><button id="fko" class="pri">Export zip</button><button id="fkc">Cancel</button></div></dialog><dialog id="qd" aria-labelledby="qt"><p id="qt"></p><input id="qi"> <button id="ok" class="pri">OK</button> <button id="qc">Cancel</button></dialog>
 <dialog id="dlg" aria-label="Upload"><div class="zones">
 <div class="drop" data-mode="plugin"><b>BetterHud plugin folder</b><span>Drop your plugins/BetterHud folder or a zip of it. This replaces the current project.</span><label class="btn">Choose folder<input id="fd" class="vh" type="file" webkitdirectory></label><label class="btn">Choose zip<input id="fz" class="vh" type="file" accept=".zip"></label></div>
 <label class="drop" data-mode="assets"><b>Assets and files</b><span>Drop images, fonts or YAML files, or click to choose. They are added to your project.</span><input id="fi" class="vh" type="file" multiple></label></div><button id="cl">Close</button></dialog>
@@ -80,7 +80,10 @@ function move(dx,dy){sel.x+=dx;sel.y+=dy;setMany([[[...sel.keys,'x'],sel.x],[[..
 function picture(parent,e,x,y,keys){const def=find('images',e.name)||{};let f=def.file||def.files?.[0];f=String(f||'').split(':')[0];const src=url('assets/'+f);const n=node(parent,x,y,keys,[e.x||0,e.y||0]);n.style.zIndex=e.layer||0;
 if(!src){n.textContent=e.name||'image?';n.style.cssText+=';border:1px dashed #fff;background:#0007;padding:2px 8px;font-size:8px';return}
 const k=(e.scale??1)*(def.scale??1);trim(src,t=>{const h=Math.max(1,Math.round(t.h*k)),z=h/t.h,c=el('canvas',{width:t.w,height:t.h});c.getContext('2d').drawImage(t.im,t.l,t.u,t.w,t.h,0,0,t.w,t.h);c.style.width=Math.round(t.w*z)+'px';c.style.height=h+'px';n.dataset.w=n.dataset.iw=Math.round(t.w*z);c.style.imageRendering=z*zoom*devicePixelRatio<1?'auto':'pixelated';n.style.left=x+Math.round(t.l*z)+'px';
-if(def.type=='listener'){const r=100-$('fill').value,m=def['split-type']||'left';c.style.clipPath=`inset(${m=='up'?r:0}% ${m=='left'?r:0}% ${m=='down'?r:0}% ${m=='right'?r:0}%)`}if(e.rotation!=null&&def.type!='listener'){const num=Number(e.rotation),fixed=Number.isFinite(num);let a=fixed?num:+$('rot').value;if(e['rotation-reversed'])a=-a;a+=+e['rotation-offset']||0;if(e['rotation-mode']=='server'){const q=360/(e['rotation-steps']||72);a=Math.round(a/q)*q}c.style.rotate=a+'deg';if(!fixed){rotating=true;$('rl').hidden=false}}n.append(c);n.relayout?.()})}
+if(def.type=='listener'){const r=100-$('fill').value,m=String(def['split-type']||'left').toLowerCase();if(/circle/.test(m))pie(c,1-r/100,m=='reverse_circle');else c.style.clipPath=`inset(${m=='up'?r:0}% ${m=='left'?r:0}% ${m=='down'?r:0}% ${m=='right'?r:0}%)`}if(e.rotation!=null&&def.type!='listener'){const num=Number(e.rotation),fixed=Number.isFinite(num);let a=fixed?num:+$('rot').value;if(e['rotation-reversed'])a=-a;a+=+e['rotation-offset']||0;if(e['rotation-mode']=='server'){const q=360/(e['rotation-steps']||72);a=Math.round(a/q)*q}c.style.rotate=a+'deg';if(!fixed){rotating=true;$('rl').hidden=false}}n.append(c);n.relayout?.()})}
+// keeps the part of the image inside the angle: circle and reverse_circle start at the top and turn opposite ways
+function pie(c,fill,rev){const g=c.getContext('2d'),w=c.width,h=c.height,d=g.getImageData(0,0,w,h),T=2*Math.PI;
+for(let y=0;y<h;y++)for(let x=0;x<w;x++){let a=-(Math.atan2(y-h/2,x-w/2)+Math.PI/2);if(rev)a=-a;if(a<0)a+=T;if(a>T)a-=T;if(fill<=0||(fill<1&&a>fill*T))d.data[(y*w+x)*4+3]=0}g.putImageData(d,0,0)}
 const trims={};
 function trim(src,done){let t=trims[src];if(!t){t=trims[src]={wait:[]};const im=new Image;im.onload=()=>{const g=el('canvas',{width:im.width,height:im.height}).getContext('2d');g.drawImage(im,0,0);const d=g.getImageData(0,0,im.width,im.height).data;let l=im.width,u=im.height,r=-1,b=-1;
 for(let y=0;y<im.height;y++)for(let x=0;x<im.width;x++)if(d[(y*im.width+x)*4+3]){l=Math.min(l,x);r=Math.max(r,x);u=Math.min(u,y);b=Math.max(b,y)}if(r<0)l=u=r=b=0;Object.assign(t,{im,l,u,w:r-l+1,h:b-u+1});t.wait.forEach(f=>f(t))};im.src=src}t.im?done(t):t.wait.push(done)}
@@ -97,13 +100,13 @@ const tints={},fonts={};
 function tint(c){if(!tints[c]){const a=el('canvas',{width:760,height:8}),g=a.getContext('2d');g.drawImage(MC,0,0);g.globalCompositeOperation='source-in';g.fillStyle='#fff';g.fillStyle=c;g.fillRect(0,0,760,8);tints[c]=a}return tints[c]}
 // TTF text drawn the way the plugin builds it: each glyph on a (size x 1.4*size) canvas, side columns cropped,
 // squeezed to size*layoutScale high with nearest neighbour, then a 1 pixel gap. GUI = screen pixels per GUI pixel.
-const GUI=2,glyphs={};
+const glyphs={};
 function glyph(f,size,aa,ch){const key=[f.name,size,aa,ch].join('|');if(key in glyphs)return glyphs[key];
 const th=Math.round(size*1.4),c=el('canvas',{width:size,height:th}),g=c.getContext('2d',{willReadFrequently:true});g.font=size+'px '+f.name;g.fillStyle='#fff';g.fillText(ch,0,size);
 const d=g.getImageData(0,0,size,th),p=d.data;let l=size,r=-1;
 for(let i=3;i<p.length;i+=4){p[i]=aa?(p[i]<32?0:p[i]):(p[i]<128?0:255);if(p[i]){const x=(i>>2)%size;l=Math.min(l,x);r=Math.max(r,x)}}
 g.putImageData(d,0,0);return glyphs[key]=r<0?null:{c,l,w:r-l+1,th}}
-function ttfText(n,def,k,runs,f){if(!f.ready)return;
+function ttfText(n,def,k,runs,f){if(!f.ready)return;const GUI=+$('gs').value||2;
 const size=def.scale??16,th=Math.round(size*1.4),H=Math.max(1,Math.round(size*k)),aa=def.antialias===true;
 const list=runs.flatMap(([t,col])=>[...t].map(ch=>{const q=glyph(f,size,aa,ch);return{q,col,adv:q?Math.round(q.w*H/th)+1:4}}));
 const total=list.reduce((a,x)=>a+x.adv,0),out=el('canvas',{width:(total+1)*GUI,height:(H+1)*GUI}),o=out.getContext('2d');o.imageSmoothingEnabled=false;
@@ -140,7 +143,7 @@ if(s.className=='game'&&!s.querySelector('.guide'))s.append(el('div',{className:
 let rotating=false;
 // pan and zoom for the images and layouts previews
 const view={x:0,y:0,z:1,key:''};
-const canPan=()=>kind=='layouts'||kind=='images';
+const canPan=()=>kind=='layouts'||kind=='images'||kind=='texts';
 const v0=()=>kind+'/'+(cur?.path||'')+'/'+(cur?.name||'');
 function viewFor(key){if(key!=view.key)Object.assign(view,{x:0,y:0,z:1,key});$('wrap').classList.toggle('pan',canPan());$('wrap').classList.toggle('game',['huds','tabs','popups'].includes(kind))}
 let base=1,settle,rightUp=0;
@@ -158,27 +161,69 @@ if(e.ctrlKey||e.metaKey)return zoomAt(Math.exp(-Math.max(-60,Math.min(60,dy))*.0
 if(e.shiftKey)view.x-=dy||dx;else{view.x-=dx;view.y-=dy}look()},{passive:false});
 w.addEventListener('dblclick',e=>{if(e.target===w||e.target===$('stage'))home()})}
 function draw(){pass(paint)}
-function paint(){queueMicrotask(pose);rotating=false;const yo=kind=='tabs'?+peek('config.yml')?.['tab-y-offset']||0:0;const s=$('stage'),game=kind=='huds'||kind=='tabs'||kind=='popups',gs=$('gs').value;viewFor(v0());[W,H]=game?[1920/gs,1080/gs]:[240,135];s.className=game?'game':'';s.style.width=W+'px';s.style.height=H+'px';$('gsl').hidden=!game;fit();s.replaceChildren();const v=cur&&value();if(!v)return;
+function paint(){queueMicrotask(pose);rotating=false;const yo=kind=='tabs'?+peek('config.yml')?.['tab-y-offset']||0:0;const s=$('stage'),game=kind=='huds'||kind=='tabs'||kind=='popups',gs=$('gs').value;viewFor(v0());$('fsl').hidden=kind!='texts';[W,H]=game?[1920/gs,1080/gs]:[240,135];s.className=game?'game':'';s.style.width=W+'px';s.style.height=H+'px';$('gsl').hidden=!game&&kind!='texts'&&kind!='layouts';fit();s.replaceChildren();const v=cur&&value();if(!v)return;
 if(kind=='huds'||kind=='tabs'||kind=='popups')for(const[k,r]of Object.entries(v.layouts||{})){if(!r)continue;const px=r.pixel?.x||0,py=r.pixel?.y||0;const m=kind=='popups'&&v.move||{},g=node(s,((+r.x||0)+(+r.gui?.x||0)+(kind=='popups'?+v.x||0:0)+ev(m.gui?.['x-equation']))/100*W+px+ev(m.pixel?.['x-equation']),((+r.y||0)+(+r.gui?.y||0)+(kind=='popups'?+v.y||0:0)+ev(m.gui?.['y-equation']))/100*H+py+yo+ev(m.pixel?.['y-equation']),['layouts',k,'pixel'],[px,py]);const L=find('layouts',r.name);layout(g,L);shiftX(g,L||{});g.anim=L?.animations}
 else if(kind=='layouts'){const g=node(s,W/2,H/2);layout(g,v,true);shiftX(g,v);g.anim=v.animations}
-else if(kind=='images'){const g=node(s,W/2,H/2);picture(g,{name:cur.name},0,0)}}
+else if(kind=='images'){const g=node(s,W/2,H/2);picture(g,{name:cur.name},0,0)}
+else if(kind=='texts')fontPreview(s,v)}
+// the selected font at a few layout scales, drawn with the same code as layouts
+function fontPreview(s,def){const note=t=>s.append(el('div',{textContent:t,style:'left:6px;top:'+y+'px;font:7px sans-serif;color:#ffd54a;white-space:nowrap'})),sample=$('fsx').value,size=def.scale??16,file=def.file&&F['fonts/'+def.file];let y=6;
+if(String(def.type).toLowerCase()=='bitmap')return note('Preview is only available for ttf fonts');
+if(def.file&&!file){note('Font file not found: '+def.file+' (upload it in Assets)');y+=12}else if(file&&def['merge-default-bitmap']===true){note('merge-default-bitmap is on, so letters come from Minecraft’s font');y+=12}else if(!def.file){note('No font file set: showing Minecraft’s font');y+=12}
+for(const k of[0.5,0.7,1]){const h=Math.round(size*k);note('layout scale '+k);y+=9;const n=el('div',{style:'left:6px;top:'+y+'px'});s.append(n);text(n,{name:cur.name,pattern:sample,scale:k});y+=Math.max(9,h)+8}}
 function fit(){const w=$('wrap'),z=+$('zm').value,h=Math.min(H*w.clientWidth/W,innerHeight*.65);w.style.height=h+'px';base=z||Math.min(w.clientWidth/W,h/H);look()}
 
-const FORK=/^(antialias|rotation|default-tab|tab-y-offset|fallback-head)/;
-const ENUM={'rotation-easing':['linear','ease_out_quad','ease_out_cubic','ease_out_sine'],'rotation-mode':['client','server'],type:{images:['single','listener','sequence'],compasses:['circle','line']},'split-type':['left','right','up','down','circle','reverse_circle'],align:['left','center','right'],offset:['center','left','right']};
+const FORK=/^(antialias|rotation|default-tab|tab-y-offset|tab-hide-players|fallback-head)/;
+const FORK_URL='https://github.com/hef-sus/BetterHUD-fork-fork';
+// config keys left at their defaults do nothing, so they don't count
+const CHANGED={antialias:v=>v===true,'default-tab':v=>[].concat(v||[]).length>0,'tab-y-offset':v=>+v!==0,'tab-hide-players':v=>String(v)!='true','fallback-head':v=>v!='steve'};
+function usesFork(){const has=o=>o&&typeof o=='object'&&Object.entries(o).some(([k,v])=>FORK.test(k)&&(!CHANGED[k]||CHANGED[k](v))||has(v));
+return Object.keys(F).some(p=>isY(p)&&(p.startsWith('tabs/')&&Object.keys(peek(p)||{}).length||has(peek(p))))}
+const ENUM={'rotation-easing':['linear','ease_out_quad','ease_out_cubic','ease_out_sine'],'rotation-mode':['client','server'],type:{images:['single','listener','sequence'],compasses:['circle','line']},'split-type':['left','right','up','down','circle','reverse_circle'],align:['left','center','right'],'line-align':['left','center','right'],easing:['linear','ease_out_quad','ease_out_cubic','ease_out_sine'],'animation-type':['loop','play_once'],gate:['and','or'],offset:['center','left','right']};
 const HINT={huds:{layouts:{},default:true,tick:1},tabs:{layouts:{},default:true,tick:1},layouts:{offset:'center',align:'left',images:{},texts:{},heads:{},animations:{type:'play_once',duration:20,'x-equation':'0','y-equation':'0','opacity-equation':'1'},conditions:{}},images:{type:'single',file:'',files:[],split:25,'split-type':'left',setting:{listener:{class:'health'}},scale:1},texts:{file:'',scale:16,'merge-default-bitmap':true,'use-unifont':true,include:[],antialias:true},popups:{x:50,y:50,layouts:{},duration:20,move:{duration:3,pixel:{'x-equation':0,'y-equation':'10t'}},triggers:{},unique:true,queue:false,group:'',default:false},compasses:{type:'circle',default:true,file:{},length:100,scale:1,space:2},other:{'default-tab':[],'tab-y-offset':0,'fallback-head':'steve'}};
 const SUB={rotation:'[papi:player_yaw]','rotation-duration':4,'rotation-easing':'ease_out_quad','rotation-offset':0,'rotation-reversed':false,'rotation-mode':'server','rotation-steps':72,follow:'','cancel-if-follower-not-exists':false,x:0,y:0,scale:1,layer:0,pattern:'[health]',align:'center',color:'#FFFFFF',outline:true,pixel:{x:0,y:0},gui:{x:50,y:50},conditions:{1:{first:'health',second:10,operation:'<='}},'placeholder-option':'',class:'health',delay:0,lazy:false,value:'',max:'',space:0,'split-width':0};
 const NUM={layouts:()=>({name:entries('layouts')[0]?.name||'',gui:{x:50,y:50},pixel:{x:0,y:0}}),images:()=>({name:entries('images')[0]?.name||'',x:0,y:0}),texts:()=>({name:entries('texts')[0]?.name||'',pattern:'Text',x:0,y:0}),heads:()=>({name:'my_head',x:0,y:0,pixel:2}),conditions:()=>SUB.conditions[1],triggers:()=>({class:'entity_attack'})};
 function field(k,v,keys){const del=el('button',{textContent:'×',title:'Delete '+k,onclick:e=>{e.preventDefault();set(keys,undefined)}});
 if(v&&typeof v=='object'){const d=el('details',{open:keys.length!=2||Object.keys(at(keys.slice(0,1))||{}).length<=20},el('summary',{},k+' ',del));d.ctx={t:'el',k:keys};d.dataset.k=keys.join('.');for(const[a,b]of Object.entries(v))d.append(field(a,b,[...keys,a]));d.append(adder(v,keys));return d}
-const opts=/^default-(tab|hud|popup)$/.test(keys.at(-2))?entries(keys.at(-2).slice(8)+'s').map(e=>e.name):k=='name'&&NUM[keys.at(-3)]&&keys.at(-3)!='heads'?entries(keys.at(-3)).map(e=>e.name):k=='type'?(keys.at(-2)=='animations'?['play_once','loop']:ENUM.type[kind]):ENUM[k];
+const opts=/^default-(tab|hud|popup)$/.test(keys.at(-2))?entries(keys.at(-2).slice(8)+'s').map(e=>e.name):k=='name'&&NUM[keys.at(-3)]&&keys.at(-3)!='heads'?entries(keys.at(-3)).map(e=>e.name):k=='type'?(keys.at(-2)=='animations'?['play_once','loop']:keys.at(-3)=='heads'?['standard','fancy']:kind=='texts'?['ttf','bitmap']:ENUM.type[kind]):ENUM[k];
 let i;if(opts){i=el('select');for(const o of new Set([...opts,v]))i.append(el('option',{value:o,textContent:o}));i.value=v}else i=el('input',{type:typeof v=='boolean'?'checkbox':typeof v=='number'?'number':'text',step:'any',value:v??'',checked:v===true});
 i.onchange=()=>set(keys,typeof v=='boolean'?i.checked:typeof v=='number'?+i.value:i.value);return withCtx({t:'el',k:keys},'div',{className:'row'},el('label',{textContent:FORK.test(k)?k+' ◆':k,title:FORK.test(k)?k+' (custom fork only)':k}),i,del)}
+const LOC={x:0,y:0,opacity:1},PH={'placeholder-option':{},'placeholder-string-format':{}},COND={conditions:{},'color-overrides':{}};
+const ELEMENT={name:'',...LOC,layer:0,outline:true,properties:[],follow:'','cancel-if-follower-not-exists':false,tick:1,'render-scale':{x:1,y:1,'static-scale':false},...COND,...PH};
+const PART={images:{color:'#FFFFFF',scale:1,space:1,stack:'','max-stack':'',reversed:false,'clear-listener':false},
+texts:{pattern:'[health]',align:'center','line-align':'left',color:'#FFFFFF',scale:1,space:0,'number-equation':'t','number-format':'#,###.#','disable-number-format':true,background:'','background-scale':1,'emoji-pixel':{x:0,y:0},'emoji-scale':1,'use-legacy-format':false,'legacy-serializer':'ampersand',line:1,'split-width':200,'line-width':10,'force-split':false},
+heads:{type:'standard',align:'center'}};
+const ROTATE={rotation:'[papi:player_yaw]','rotation-mode':'client','rotation-duration':4,'rotation-easing':'ease_out_quad','rotation-offset':0,'rotation-reversed':false,'rotation-steps':72};
+const CDIR=['n','e','s','w','nw','ne','sw','se','chain','point'],CFILE={name:'',scale:1,opacity:1};
+const CONFIG={debug:false,'auto-save-time':300,'location-provide-time':1,'debug-level':'assets',metrics:true,'version-check':false,'number-format':'#,###.#','tick-speed':1,namespace:'betterhud','default-font-name':'font.ttf','bossbar-line':1,'bossbar-resource-pack-line':0,'merge-boss-bar':true,'disable-to-bedrock-player':true,'build-folder-location':'BetterHud/build','pack-type':'zip','enable-protection':false,'enable-self-host':false,'force-update':false,'self-host-ip':'*','self-host-port':8163,'merge-other-folders':[],'loading-head':'random','fallback-head':'steve','default-hud':[],'default-tab':[],'tab-y-offset':0,'tab-hide-players':true,'default-popup':[],'default-compass':[],'load-minecraft-default-textures':false,'included-minecraft-list':[],'resourcepack-obfuscation':false,'clear-build-folder':true,'use-legacy-format':false,'legacy-serializer':'ampersand','minecraft-jar-version':'bukkit','remove-default-hotbar':false,'disable-legacy-offset':true,'merge-with-external-resources':true};
+function props(k){const n=k.length,[a,b,c]=k,v=value()||{},hud=kind=='huds'||kind=='tabs',popup=kind=='popups';
+if(kind=='other'){if(/(^|\/)config\.yml$/.test(cur.path))return n?{}:CONFIG;if(cur.path.startsWith('heads/'))return n==1?{pixel:1,conditions:{}}:{};return{}}
+if(a=='conditions')return n==2?{first:'health',second:10,operation:'<=',gate:'and'}:{};
+if(n>2&&k[2]=='conditions')return n==4?{first:'health',second:10,operation:'<=',gate:'and'}:{};
+const last=k[n-1];if(last=='render-scale')return{x:1,y:1,'static-scale':false};if(last=='emoji-pixel')return{x:0,y:0};
+if(kind=='layouts'){if(!n)return{offset:'center',align:'left',...LOC,images:{},texts:{},heads:{},animations:{},...COND};
+if(a=='animations')return n==1?{type:'play_once',duration:20,mode:'client','x-equation':'0','y-equation':'0','opacity-equation':'1'}:{};
+if(n==2&&PART[a]){const r={...ELEMENT,...PART[a]},e=v[a]?.[b]||{};
+if(a=='images'&&find('images',e.name)?.type!='listener')Object.assign(r,ROTATE);if(a=='heads'&&String(e.type).toLowerCase()=='fancy')delete r.align;return r}return{}}
+if(hud||popup){if(!n)return hud?{layouts:{},default:false,tick:1,...PH}:{x:50,y:50,layouts:{},duration:20,move:{},group:'',unique:false,queue:false,push:false,'always-check-condition':true,default:false,'key-mapping':false,index:'',tick:1,'frame-type':'local',sort:'last',triggers:{},'hide-triggers':{},conditions:{},...PH};
+if(a=='layouts'){if(n==2)return{name:'',gui:{x:50,y:50},pixel:{x:0,y:0},x:0,y:0};if(n==3&&c=='gui')return{x:50,y:50};if(n==3&&c=='pixel')return{...LOC}}
+if(popup&&a=='move'){if(n==1)return{duration:20,gui:{},pixel:{}};if(n==2)return{'x-equation':'0','y-equation':'0'}}
+if(popup&&(a=='triggers'||a=='hide-triggers'))return n==1?{1:{class:'entity_attack'}}:n==2?{class:'entity_attack',delay:0}:{};return{}}
+if(kind=='compasses'){if(!n)return{type:'circle',default:false,file:{},length:100,'apply-opacity':false,scale:1,'scale-equation':'1','color-equation':{},space:2,pixel:{x:0,y:0},gui:{x:50,y:0},layer:0,properties:[],outline:true,tick:1,...COND};
+if(a=='file'){if(n==1)return{...Object.fromEntries(CDIR.map(d=>[d,{...CFILE}])),'custom-icon':{}};if(n==2&&b!='custom-icon'||n==3&&b=='custom-icon')return CFILE;return{}}
+if(a=='color-equation')return n==1?{r:'255',g:'255',b:'255'}:{};if(a=='pixel')return{...LOC};if(a=='gui')return{x:50,y:0};return{}}
+const type=String(v.type||(kind=='texts'?'ttf':'single')).toLowerCase();
+if(kind=='images'){if(!n){const r={type:'single',setting:{},flip:[],'corner-radius':0};if(type=='sequence')Object.assign(r,{files:[],frame:1});else r.file='';if(type=='listener')Object.assign(r,{split:25,'split-type':'left',mode:'client',duration:10,easing:'linear'});return r}
+if(a=='setting'){if(n==1){const r={scale:1,listener:{},follow:'',children:[],'children-mapper':{},...COND,...PH};if(type=='sequence')Object.assign(r,{'animation-type':'loop',mode:'client'});if(type=='listener')Object.assign(r,{mode:'client',duration:10,easing:'linear'});return r}
+if(n==2&&b=='listener')return{class:'health',value:'',max:'',delay:0,multiplier:0.5,'expiring-second':5,lazy:false,'initial-value':''}}return{}}
+if(kind=='texts'){if(!n)return type=='bitmap'?{type:'bitmap',scale:16,chars:{},include:[],'merge-default-bitmap':false,...COND}:{type:'ttf',file:'',scale:16,antialias:true,'use-unifont':false,'merge-default-bitmap':false,include:[],images:{},...COND};
+if(a=='images')return n==1?{}:n==2?{name:'',scale:1}:{};if(a=='chars')return n==1?{}:n==2?{file:'',codepoints:[],ascent:0}:{};return{}}
+return{}}
 function adder(obj,keys){const last=keys.at(-1),box=el('div',{className:'row'});
 if(Array.isArray(obj)){box.append(el('button',{textContent:'Add item',onclick:()=>set([...keys,obj.length],/^default-/.test(last)&&entries(last.slice(8)+'s')[0]?.name||'')}));return box}
 if(NUM[last])box.append(el('button',{textContent:'Add '+last.slice(0,-1),onclick:()=>{let n=1;while(obj[n])n++;set([...keys,n],NUM[last]())}}));
-const hints=keys.length?SUB:HINT[kind],id='dl'+keys.join('_'),i=el('input',{placeholder:'add property'});i.setAttribute('list',id);
-box.append(i,el('datalist',{id},...Object.keys(hints).map(h=>el('option',{value:h}))));i.onchange=()=>{const k=i.value.trim();if(k&&!(k in obj))set([...keys,k],structuredClone(hints[k]??''))};return box}
+const hints=props(keys),id='dl'+keys.join('_'),i=el('input',{placeholder:'add property'});i.setAttribute('list',id);
+box.append(i,el('datalist',{id},...Object.keys(hints).filter(h=>!(h in obj)).map(h=>el('option',{value:h}))));i.onchange=()=>{const k=i.value.trim();if(k&&!(k in obj))set([...keys,k],structuredClone(hints[k]??''))};return box}
 // scroll the side panel to the element selected in the preview
 function mark(){if(!sel)return;const k=(sel.keys.at(-1)=='pixel'?sel.keys.slice(0,-1):sel.keys).join('.'),box=$('insp');let hit;
 for(const d of box.querySelectorAll('details[data-k]')){d.classList.remove('picked');if(d.dataset.k==k)hit=d}
@@ -203,10 +248,13 @@ box.append(adder(v,[]))}
 function create(name,val){if(find(kind,name))return say('That name already exists');const path=`${kind}/${name.replace(/[^\w-]/g,'_')}.yml`;change(()=>{const d=load(path)||{};d[name]=val;F[path]=dump(d);cur={path,name}})}
 const NAMES={huds:'HUDs',tabs:'Tabs ◆',layouts:'Layouts',images:'Images',texts:'Texts',popups:'Popups',compasses:'Compasses',other:'Other files',assets:'Assets'};
 function render(){pass(show)}
+const faces=new WeakMap;
+function sampleCard(p){const b=el('b',{textContent:'AaBb 123'}),data=F[p];if(!faces.has(data)){const name='as'+Math.random().toString(36).slice(2);faces.set(data,new FontFace(name,data).load().then(f=>{document.fonts.add(f);return name}))}
+faces.get(data).then(name=>{b.style.fontFamily=name;b.style.fontSize='24px'},()=>b.textContent='Unreadable font');return b}
 function show(){const files=Object.keys(F).sort().filter(p=>/^(assets|fonts)\//.test(p)),A=kind=='assets';
 $('tabs').replaceChildren(...Object.keys(NAMES).map(k=>el('button',{className:k==kind?'on':'',onclick:()=>{kind=k;cur=sel=null;render()}},NAMES[k],el('span',{textContent:k=='assets'?files.length:entries(k).length}))));
 const L=$('list');L.replaceChildren();$('pv').hidden=A;$('grid').hidden=!A;$('new').hidden=A||kind=='other';
-if(A){cur=null;$('cards').replaceChildren(...files.map(p=>{const png=/\.png$/i.test(p),f=p.slice(p.indexOf('/')+1);return withCtx({t:'asset',p},'figure',{},png?el('img',{src:url(p),alt:''}):el('b',{textContent:'File'}),el('figcaption',{textContent:f,title:f}),el('div',{className:'bar'},png?el('button',{textContent:'Make image',onclick:()=>{const n=f.replace(/\.png$/i,'').replace(/[^\w-]/g,'_');if(find('images',n))return say('An image with that name already exists');kind='images';create(n,{type:'single',file:f})}}):'',el('button',{textContent:'Delete',onclick:()=>change(()=>delete F[p])})))}))}
+if(A){cur=null;$('cards').replaceChildren(...files.map(p=>{const png=/\.png$/i.test(p),f=p.slice(p.indexOf('/')+1);return withCtx({t:'asset',p},'figure',{},png?el('img',{src:url(p),alt:''}):/\.(ttf|otf)$/i.test(p)?sampleCard(p):el('b',{textContent:'File'}),el('figcaption',{textContent:f,title:f}),el('div',{className:'bar'},png?el('button',{textContent:'Make image',onclick:()=>{const n=f.replace(/\.png$/i,'').replace(/[^\w-]/g,'_');if(find('images',n))return say('An image with that name already exists');kind='images';create(n,{type:'single',file:f})}}):'',el('button',{textContent:'Delete',onclick:()=>change(()=>delete F[p])})))}))}
 else{const all=entries(kind);if(!all.some(e=>e.path==cur?.path&&e.name==cur.name))cur=all[0];for(const e of all)L.append(withCtx({t:'entry',p:e.path,n:e.name},'button',{textContent:e.name??e.path,className:e.path==cur?.path&&e.name==cur.name?'on':'',onclick:()=>{cur=e;sel=null;render()}}));
 for(const p in F)if(isY(p)&&kindOf(p)==kind&&peek(p)==null)L.append(el('button',{textContent:'Broken YAML: '+p,onclick:()=>{cur={path:p,name:null};raw=true;inspector()}}))}
 $('vf').className=raw?'':'on';$('vy').className=raw?'on':'';inspector();draw()}
@@ -225,8 +273,10 @@ const over=t=>document.querySelectorAll('.drop').forEach(d=>d.classList.toggle('
 ondragover=e=>{if(e.dataTransfer.types.includes('Files')){e.preventDefault();over(e.target)}};
 ondrop=async e=>{if(!e.dataTransfer.types.includes('Files'))return;e.preventDefault();over(null);const mode=e.target.closest?.('[data-mode]')?.dataset.mode,items=[...e.dataTransfer.items].map(i=>i.webkitGetAsEntry?.()).filter(Boolean),out=[];try{for(const x of items)await walk(x,'',out);upload(out,mode)}catch(x){say('Upload failed: '+x.message)}};
 $('up').onclick=()=>$('dlg').showModal();$('cl').onclick=()=>$('dlg').close();
-$('exp').onclick=async()=>{try{const z=new JSZip;for(const p in F)z.file(p,F[p]);const data=await z.generateAsync({type:'blob'}),filename='BetterHud-config.zip',d=await window.claude?.use('downloads');
-if(d)await d.save({filename,data});else el('a',{href:URL.createObjectURL(data),download:filename}).click();say('Exported')}catch(e){say('Export not saved: '+(e.message||e.code))}};
+async function exportZip(){try{const z=new JSZip;for(const p in F)z.file(p,F[p]);const data=await z.generateAsync({type:'blob'}),filename='BetterHud-config.zip',d=await window.claude?.use('downloads');
+if(d)await d.save({filename,data});else el('a',{href:URL.createObjectURL(data),download:filename}).click();say('Exported')}catch(e){say('Export not saved: '+(e.message||e.code))}}
+$('exp').onclick=()=>{let hide;try{hide=localStorage.bhForkOk}catch{}if(hide||!usesFork())return exportZip();$('fkn').checked=false;$('fk').showModal()};
+$('fko').onclick=()=>{if($('fkn').checked)try{localStorage.bhForkOk='1'}catch{}$('fk').close();exportZip()};$('fkc').onclick=()=>$('fk').close();
 $('chk').onclick=()=>{const bad=[];for(const k of KINDS.slice(0,-1)){const seen={};for(const{path,name}of entries(k)){if(seen[name])bad.push(`Duplicate ${k} name “${name}”`);seen[name]=1;const v=load(path)[name]||{};
 const need=(sec,kd)=>Object.values(v[sec]||{}).forEach(r=>find(kd,r?.name)||bad.push(`${name}: missing ${kd} entry “${r?.name}”`));
 if(k=='huds'||k=='tabs'||k=='popups')need('layouts','layouts');if(k=='layouts'){need('images','images');need('texts','texts')}
@@ -290,7 +340,7 @@ $('stage').ctx={t:'bg'};panning();$('list').ctx={t:'list'};
 oncontextmenu=e=>{if($('cm').contains(e.target)||e.button==2&&$('wrap').contains(e.target)||Date.now()-rightUp<400)return e.preventDefault();if(/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;let n=e.target;while(n&&!n.ctx)n=n.parentElement;if(!n)return;e.preventDefault();menu(e.clientX,e.clientY,actions(n.ctx))};
 addEventListener('pointerdown',e=>{if(!$('cm').contains(e.target))$('cm').hidden=true},true);
 let frame=0;$('fill').oninput=$('rot').oninput=()=>frame||=requestAnimationFrame(()=>{frame=0;draw()});try{$('gs').value=localStorage.bhScale||'3'}catch{}$('gs').onchange=()=>{try{localStorage.bhScale=$('gs').value}catch{}draw()};
-$('tk').oninput=()=>{T=+$('tk').value;pose()};$('play').onclick=()=>{if(timer){clearInterval(timer);timer=0}else{T=0;timer=setInterval(()=>{T=(T+1)%(+$('tk').max+1);pose()},50)}$('play').textContent=timer?'❚❚ Pause':'▶ Play'};$('zm').onchange=home;
+$('fsx').oninput=draw;$('tk').oninput=()=>{T=+$('tk').value;pose()};$('play').onclick=()=>{if(timer){clearInterval(timer);timer=0}else{T=0;timer=setInterval(()=>{T=(T+1)%(+$('tk').max+1);pose()},50)}$('play').textContent=timer?'❚❚ Pause':'▶ Play'};$('zm').onchange=home;
 onkeydown=e=>{if(e.key=='Escape')$('cm').hidden=true;if(/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)||document.querySelector('dialog[open]'))return;
 if(sel&&cur){const k=sel.keys.at(-1)=='pixel'?sel.keys.slice(0,-1):sel.keys,c=(e.ctrlKey||e.metaKey)&&e.key.toLowerCase();
 if(e.key=='Delete'||e.key=='Backspace'){e.preventDefault();return remove(k)}if(c=='c')return copy(k);if(c=='d'){e.preventDefault();return dup(k)}}

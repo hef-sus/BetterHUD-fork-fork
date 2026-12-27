@@ -523,6 +523,18 @@ object ShaderManagerImpl : BetterHudManager, ShaderManager {
                     arr.add("    }")
                 }
             }
+            val rotation = shader.rotation
+            if (rotation != null) {
+                arr.add("    float rotStart = floor(Color.r * 255.0 + 0.5);")
+                arr.add("    float rotFrom = floor(Color.g * 255.0 + 0.5) * 1.40625;")
+                arr.add("    float rotTo = floor(Color.b * 255.0 + 0.5) * 1.40625;")
+                arr.add("    float rotProgress = clamp(getElapsedTicks(rotStart, GameTime * 24000.0) / ${rotation.duration}.0, 0.0, 1.0);")
+                arr.add("    float rotAngle = radians(rotFrom + (mod(rotTo - rotFrom + 540.0, 360.0) - 180.0) * ${rotation.easing.glslFunction}(rotProgress));")
+                arr.add("    int rotVertex = gl_VertexID % 4;")
+                arr.add("    vec2 rotCorner = vec2(rotVertex >= 2 ? ${rotation.halfWidth.toFloat()} : -${rotation.halfWidth.toFloat()}, (rotVertex == 1 || rotVertex == 2) ? ${rotation.halfHeight.toFloat()} : -${rotation.halfHeight.toFloat()});")
+                arr.add("    pos.xy += vec2(rotCorner.x * cos(rotAngle) - rotCorner.y * sin(rotAngle), rotCorner.x * sin(rotAngle) + rotCorner.y * cos(rotAngle)) - rotCorner;")
+                arr.add("    vertexColor = vec4(1.0, 1.0, 1.0, Color.a);")
+            }
             val static = shader.renderScale.scale.staticScale
             fun applyScale(offset: Int, scale: Double, pos: String) {
                 if (scale != 1.0 || static) {

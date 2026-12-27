@@ -21,6 +21,7 @@ self-host-ip: "*"
 self-host-port: 8163
 merge-other-folders: []
 loading-head: random #steve, alex, etc.
+fallback-head: steve #shown when a player's skin cannot be found: steve, alex, etc. or a .png in the assets folder
 default-hud:
   - test_hud
 default-tab: [] #huds from the tabs folder, shown in the player list while TAB is held

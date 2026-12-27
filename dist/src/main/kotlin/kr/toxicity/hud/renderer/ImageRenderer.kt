@@ -1,6 +1,11 @@
 package kr.toxicity.hud.renderer
 
+import kr.toxicity.hud.animation.RotationTracker
 import kr.toxicity.hud.api.component.PixelComponent
+import kr.toxicity.hud.api.component.WidthComponent
+import net.kyori.adventure.text.format.ShadowColor
+import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 import kr.toxicity.hud.api.player.HudPlayer
 import kr.toxicity.hud.api.update.PopupUpdateEvent
 import kr.toxicity.hud.api.update.UpdateEvent
@@ -15,7 +20,9 @@ import kotlin.math.roundToInt
 
 class ImageRenderer(
     layout: ImageLayout,
-    component: ImageComponent
+    component: ImageComponent,
+    /** Whether the shader rotates the image. */
+    private val smooth: Boolean = false
 ) : ImageLayout by layout, HudRenderer {
     private val followHudPlayer = follow?.let {
         PlaceholderManagerImpl.find(it, this).assertString("This placeholder is not a string: $it")
@@ -34,6 +41,8 @@ class ImageRenderer(
         val mapper = component mapper event
         val colorApply = colorOverrides(event)
         val trackerKey = (event as? PopupUpdateEvent)?.iterator?.uuid
+
+        val trackers = ConcurrentHashMap<UUID, RotationTracker>()
 
         return tickProvide(tick) build@ { player, frame ->
             val selected = mapper(player)
@@ -62,6 +71,11 @@ class ImageRenderer(
                         empty = empty.append(space, selected.images[frame])
                     }
                     empty.applyColor(colorApply(target))
+                } else if (rotationGetter != null && smooth) {
+                    val tracker = trackers.computeIfAbsent(player.uuid()) {
+                        RotationTracker(rotationDuration, rotationEasing)
+                    }
+                    smoothRotated(selected, listen.getValue(target), frame, degreeOf(rotationGetter.value(target)), tracker, player.worldTime())
                 } else if (rotationGetter != null) {
                     rotated(selected, listen.getValue(target), frame, rotationGetter.value(target)).applyColor(colorApply(target))
                 } else component.type.getComponent(listen, frame, selected, target, trackerKey).applyColor(colorApply(target))
@@ -75,17 +89,38 @@ class ImageRenderer(
         }
     }
 
-    private fun rotated(selected: ImageComponent, listened: Double, frame: Long, value: Any): PixelComponent {
+    private fun frameIndex(selected: ImageComponent, listened: Double, frame: Long): Int {
         // Same frame choice as ImageType, but by index.
         val progress = if (listened.isNaN()) 0 else (listened * selected.images.lastIndex).roundToInt()
-        val index = if (progress >= 0) progress.coerceAtMost(selected.images.lastIndex) else selected.images.indexOf(selected choose frame)
-        val frames = selected.rotations.getOrNull(index)
-        if (frames.isNullOrEmpty()) return selected.images[index.coerceAtLeast(0)]
-        if (frames.size == 1) return frames[0]
-        val degree = (value as? Number)?.toDouble()
+        return (if (progress >= 0) progress.coerceAtMost(selected.images.lastIndex) else selected.images.indexOf(selected choose frame))
+            .coerceAtLeast(0)
+    }
+
+    private fun degreeOf(value: Any) = applyRotation(
+        (value as? Number)?.toDouble()
             ?: value.toString().trim().replace(',', '.').toDoubleOrNull()
             ?: 0.0
-        return frames[ImageRotation.angleIndex(applyRotation(degree), frames.size)]
+    )
+
+    private fun smoothRotated(selected: ImageComponent, listened: Double, frame: Long, degree: Double, tracker: RotationTracker, tick: Long): PixelComponent {
+        val base = selected.images[frameIndex(selected, listened, frame)]
+        val color = tracker.update(degree, tick)
+        // The color carries the angles, and a shadow would be decoded as another angle.
+        return PixelComponent(
+            WidthComponent(
+                base.component.component.build().toBuilder().color(color).shadowColor(ShadowColor.shadowColor(0)),
+                base.component.width
+            ),
+            base.pixel
+        )
+    }
+
+    private fun rotated(selected: ImageComponent, listened: Double, frame: Long, value: Any): PixelComponent {
+        val index = frameIndex(selected, listened, frame)
+        val frames = selected.rotations.getOrNull(index)
+        if (frames.isNullOrEmpty()) return selected.images[index]
+        if (frames.size == 1) return frames[0]
+        return frames[ImageRotation.angleIndex(degreeOf(value), frames.size)]
     }
 
     fun max() = component.max

@@ -2,6 +2,7 @@ package kr.toxicity.hud.shader
 
 import kr.toxicity.hud.animation.ClientAnimation
 import kr.toxicity.hud.animation.ListenerAnimation
+import kr.toxicity.hud.animation.RotationAnimation
 import kr.toxicity.hud.animation.SequenceAnimation
 import kr.toxicity.hud.location.GuiLocation
 
@@ -19,7 +20,8 @@ data class HudShader(
     val isProbe: Boolean = false,
     val moduloM: Int = 240,
     val name: String = "",
-    val cornerRadius: Double = 0.0
+    val cornerRadius: Double = 0.0,
+    val rotation: RotationAnimation? = null
 ) : Comparable<HudShader> {
     companion object {
         private val clientAnimationComparator: Comparator<ClientAnimation?> = Comparator.nullsFirst(Comparator.naturalOrder<ClientAnimation>())
@@ -45,6 +47,7 @@ data class HudShader(
         .thenComparingInt { s: HudShader -> s.moduloM }
         .thenComparingDouble { s: HudShader -> s.cornerRadius }
         .thenComparing { s: HudShader -> s.name }
+        .thenComparing({ s: HudShader -> s.rotation }, Comparator.nullsFirst(Comparator.naturalOrder<RotationAnimation>()))
     }
 
     override fun compareTo(other: HudShader): Int {

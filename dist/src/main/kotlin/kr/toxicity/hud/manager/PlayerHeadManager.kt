@@ -53,6 +53,36 @@ object PlayerHeadManager : BetterHudManager {
         HudPlayerHeadImpl.allBlack
     }
 
+    private var customFallback: HudPlayerHeadImpl? = null
+
+    //A .png name is read from the assets folder: either a full skin or just a face
+    private fun loadCustomFallback(info: ReloadInfo) {
+        val name = ConfigManagerImpl.fallbackHead
+        customFallback = if (name.endsWith(".png", true)) runCatching {
+            val image = File(DATA_FOLDER.subFolder("assets"), name).toImage()
+            val isSkin = image.width >= 64 && image.height >= 32 && image.width % 64 == 0
+            val colors = (0..63).map { i ->
+                if (isSkin) {
+                    val size = image.width / 64
+                    val face = image.getRGB((8 + i % 8) * size, (8 + i / 8) * size)
+                    val hat = image.getRGB((40 + i % 8) * size, (8 + i / 8) * size)
+                    TextColor.color(if (hat ushr 24 > 0) hat else face)
+                } else {
+                    TextColor.color(image.getRGB((i % 8 * 2 + 1) * image.width / 16, (i / 8 * 2 + 1) * image.height / 16))
+                }
+            }
+            HudPlayerHeadImpl(colors, emptyMap())
+        }.handleFailure(info) {
+            "Unable to load the fallback head: $name"
+        }.getOrNull() else null
+    }
+
+    //Shown when no skin can be found for a player
+    private fun fallbackHead() = customFallback
+        ?: loadingHeadMap[ConfigManagerImpl.fallbackHead]
+        ?: loadingHeadMap["steve"]
+        ?: HudPlayerHeadImpl.allBlack
+
     fun addSkinProvider(provider: PlayerSkinProvider) {
         skinProviders += provider
     }
@@ -109,7 +139,7 @@ object PlayerHeadManager : BetterHudManager {
                 headCache[playerName] = if (head !== HudPlayerHeadImpl.allBlack) {
                     CachedHead(head, now + REFRESH_MILLIS)
                 } else {
-                    CachedHead(headCache[playerName]?.head ?: head, now + RETRY_MILLIS)
+                    CachedHead(headCache[playerName]?.head ?: fallbackHead(), now + RETRY_MILLIS)
                 }
             } finally {
                 loadingNames.remove(playerName)
@@ -141,6 +171,7 @@ object PlayerHeadManager : BetterHudManager {
                 }
             }
         }
+        loadCustomFallback(info)
         workingDirectory.subFolder("heads").forEachAllYaml(info.sender) { file, s, yamlObject ->
             runCatching {
                 headMap.putSync("head") {

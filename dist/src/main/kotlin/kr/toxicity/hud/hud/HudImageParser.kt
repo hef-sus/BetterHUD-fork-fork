@@ -1,5 +1,7 @@
 package kr.toxicity.hud.hud
 
+import kr.toxicity.hud.animation.AnimationType
+import kr.toxicity.hud.animation.RotationAnimation
 import kr.toxicity.hud.api.component.PixelComponent
 import kr.toxicity.hud.api.component.WidthComponent
 import kr.toxicity.hud.api.player.HudPlayer
@@ -41,6 +43,9 @@ class HudImageParser(
             clientAnimation
         )
         val negativeSpace = parent.getOrCreateSpace(-1)
+        // A play-once layout already uses the text color for its own timing.
+        val smoothRotation = imageLayout.rotation != null && imageLayout.staticRotation == null && imageLayout.rotationClient &&
+            clientAnimation?.type != AnimationType.PLAY_ONCE
         fun ImageElement.toComponent(parentComponent: ImageComponent? = null): ImageComponent {
             val list = ArrayList<PixelComponent>()
             if (listener != null) {
@@ -58,8 +63,11 @@ class HudImageParser(
                 val fileName = "$NAME_SPACE_ENCODED:${pair.name}"
                 val height = (pair.image.image.height.toDouble() * imageLayout.scale * scale).roundToInt()
                 val scale = height.toDouble() / pair.image.image.height
+                val finalShader = if (smoothRotation) elementShader.copy(
+                    rotation = RotationAnimation(pair.image.image.width * scale / 2, height / 2.0, imageLayout.rotationDuration, imageLayout.rotationEasing)
+                ) else elementShader
                 val ascent = finalPixel.y.coerceAtLeast(-HUD_ADD_HEIGHT).coerceAtMost(HUD_ADD_HEIGHT)
-                val component = image(imageLayout.identifier(elementShader, ascent, fileName)) {
+                val component = image(imageLayout.identifier(finalShader, ascent, fileName)) {
                     val c = parent.newChar
                     val comp = Component.text()
                         .font(parent.imageKey)
@@ -68,7 +76,7 @@ class HudImageParser(
                         (pair.image.image.width.toDouble() * scale).roundToInt()
                     )
                     parent.jsonArray?.let { array ->
-                        createAscent(elementShader, ascent) { y ->
+                        createAscent(finalShader, ascent) { y ->
                             array += jsonObjectOf(
                                 "type" to "bitmap",
                                 "file" to fileName,
@@ -83,7 +91,7 @@ class HudImageParser(
 
                 val x = finalPixel.x + (pair.image.xOffset * scale).roundToInt()
                 list.add(component.toPixelComponent(x))
-                rotations.add(ImageRotation.glyphs(imageLayout, align, pair, height, x, ascent, elementShader,
+                rotations.add(if (smoothRotation) emptyList() else ImageRotation.glyphs(imageLayout, align, pair, height, x, ascent, elementShader,
                     parent.imageKey, { parent.jsonArray }, { parent.newChar }, parent::getOrCreateSpace))
             }
             return ImageComponent(this, parentComponent, list, children.entries.associate {
@@ -96,7 +104,8 @@ class HudImageParser(
                 imageLayout.source.toComponent()
             } catch (_: StackOverflowError) {
                 throw RuntimeException("circular reference found in ${imageLayout.source.id}")
-            }
+            },
+            smoothRotation
         )
         renderer.max() to renderer.render(UpdateEvent.EMPTY)
     }

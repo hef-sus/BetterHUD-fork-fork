@@ -202,6 +202,8 @@ class PopupLayout(
                 moduloM = layoutM
             )
             val negativeSpace = parent.getOrCreateSpace(-1)
+            val smoothRotation = target.rotation != null && target.staticRotation == null && target.rotationClient &&
+                effectiveClientAnim?.type != kr.toxicity.hud.animation.AnimationType.PLAY_ONCE
 
             val isClientSeq = target.source.isClientSequence && target.rotation == null
             fun ImageElement.toComponent(parentComponent: ImageComponent? = null): ImageComponent {
@@ -221,10 +223,13 @@ class PopupLayout(
                         sequenceAnimation = seqAnim,
                         cornerRadius = if (target.rotation == null && it.image.image.height > 0) cornerRadius / it.image.image.height else 0.0
                     )
-                    elementShaders.add(elementShader)
-                    val component = image(target.identifier(elementShader, ascent, fileName)) {
+                    val finalShader = if (smoothRotation) elementShader.copy(
+                        rotation = kr.toxicity.hud.animation.RotationAnimation(it.image.image.width * scale / 2, height / 2.0, target.rotationDuration, target.rotationEasing)
+                    ) else elementShader
+                    elementShaders.add(finalShader)
+                    val component = image(target.identifier(finalShader, ascent, fileName)) {
                         val char = parent.newChar
-                        createAscent(elementShader, ascent) { y ->
+                        createAscent(finalShader, ascent) { y ->
                             array += jsonObjectOf(
                                 "type" to "bitmap",
                                 "file" to fileName,
@@ -243,7 +248,7 @@ class PopupLayout(
                         comp
                     }
                     list += component.toPixelComponent(pixel.x + xOffset)
-                    rotations.add(ImageRotation.glyphs(target, layout.align, it, height, pixel.x + xOffset, ascent, elementShader,
+                    rotations.add(if (smoothRotation) emptyList() else ImageRotation.glyphs(target, layout.align, it, height, pixel.x + xOffset, ascent, elementShader,
                         parent.imageKey, { array }, { parent.newChar }, parent::getOrCreateSpace))
                 }
                 return ImageComponent(this, parentComponent, list, children.entries.associate {
@@ -256,7 +261,8 @@ class PopupLayout(
                     target.source.toComponent()
                 } catch (_: StackOverflowError) {
                     throw RuntimeException("circular reference found in ${target.source.id}")
-                }
+                },
+                smoothRotation
             )
         }
 

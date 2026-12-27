@@ -1,5 +1,6 @@
 package kr.toxicity.hud.layout
 
+import kr.toxicity.hud.animation.EasingType
 import kr.toxicity.hud.api.yaml.YamlArray
 import kr.toxicity.hud.api.yaml.YamlObject
 import kr.toxicity.hud.image.enums.ImageType
@@ -30,6 +31,10 @@ interface ImageLayout : HudLayout<ImageElement> {
     val rotationSteps: Int
     val rotationOffset: Double
     val rotationReversed: Boolean
+    /** Rotated and eased by the shader instead of using pre-rendered steps. */
+    val rotationClient: Boolean
+    val rotationDuration: Int
+    val rotationEasing: EasingType
 
     fun applyRotation(degree: Double): Double = (if (rotationReversed) -degree else degree) + rotationOffset
 
@@ -104,6 +109,10 @@ interface ImageLayout : HudLayout<ImageElement> {
         override val rotationSteps: Int = yamlObject.getAsInt("rotation-steps", 72).coerceIn(4, 360)
         override val rotationOffset: Double = yamlObject.getAsDouble("rotation-offset", 0.0)
         override val rotationReversed: Boolean = yamlObject.getAsBoolean("rotation-reversed", false)
+
+        override val rotationClient: Boolean = yamlObject["rotation-mode"]?.asString()?.lowercase() != "server"
+        override val rotationDuration: Int = yamlObject.getAsInt("rotation-duration", 4).coerceIn(1, 100)
+        override val rotationEasing: EasingType = EasingType.fromString(yamlObject["rotation-easing"]?.asString() ?: "ease_out_quad")
 
         init {
             if (rotation != null) {

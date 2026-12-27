@@ -36,6 +36,14 @@ abstract class HudPlayerImpl : HudPlayer {
     @Volatile
     private var tabRenderers: List<HudComponentSupplier<*>> = emptyList()
     private var lastSentTab: Component? = null
+    private val playerList by lazy { PlayerListHider(this) }
+    private var playerListHidden = false
+
+    fun restorePlayerList() {
+        if (!playerListHidden) return
+        playerListHidden = false
+        playerList.show()
+    }
 
     fun refreshTabs() {
         tabRenderers = TabManagerImpl.createRenderers(this)
@@ -55,8 +63,16 @@ abstract class HudPlayerImpl : HudPlayer {
         if (compList.isEmpty()) {
             //Only clear a header which we sent, so other plugins keep theirs
             if (lastSentTab != null) clearTab()
+            restorePlayerList()
             return
         }
+        if (ConfigManagerImpl.tabHidePlayers) {
+            //Repeated to catch players who joined since
+            if (!playerListHidden || tick % 10 == 0L) {
+                playerListHidden = true
+                playerList.hide()
+            }
+        } else restorePlayerList()
         var comp = NEGATIVE_ONE_SPACE_COMPONENT
         compList.forEach {
             comp += it
@@ -252,6 +268,7 @@ abstract class HudPlayerImpl : HudPlayer {
         }
         VOLATILE_CODE.removeBossBar(this)
         if (lastSentTab != null) runCatching { clearTab() }
+        runCatching { restorePlayerList() }
         kr.toxicity.hud.image.enums.ImageType.removeTrackers(uuid())
         cancelTick()
         autoSave.cancel()

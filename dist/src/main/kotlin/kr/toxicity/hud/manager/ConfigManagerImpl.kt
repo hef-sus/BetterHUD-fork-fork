@@ -37,6 +37,8 @@ object ConfigManagerImpl : BetterHudManager, ConfigManager {
         private set
     var tabYOffset = 0
         private set
+    var tabHidePlayers = true
+        private set
     var fallbackHead = "steve"
         private set
     var defaultPopup = emptyList<String>()
@@ -187,6 +189,7 @@ object ConfigManagerImpl : BetterHudManager, ConfigManager {
                 it.asString()
             } ?: emptyList()
             tabYOffset = yaml.getAsInt("tab-y-offset", 0)
+            tabHidePlayers = yaml.getAsBoolean("tab-hide-players", true)
             fallbackHead = yaml.getAsString("fallback-head", "steve")
             defaultPopup = yaml["default-popup"]?.asArray()?.map {
                 it.asString()

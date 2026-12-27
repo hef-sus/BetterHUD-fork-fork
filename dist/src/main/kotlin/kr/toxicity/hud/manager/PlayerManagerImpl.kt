@@ -79,6 +79,7 @@ object PlayerManagerImpl : BetterHudManager, PlayerManager {
         val list = ArrayList(playerMap.values)
         playerMap.clear()
         list.forEach {
+            (it as? HudPlayerImpl)?.restorePlayerList()
             it.save()
         }
     }

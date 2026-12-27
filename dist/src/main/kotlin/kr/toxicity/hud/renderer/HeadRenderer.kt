@@ -107,17 +107,19 @@ class HeadRenderer(
         return tickProvide(tick) build@ { player, _ ->
             var targetPlayer = player
             var targetPlayerHead: HudPlayerHead = player.head
-            playerPlaceholder?.let {
-                val value = it.value(player)
-                val (follow, head) = getHead(value.toString())
-                follow?.let { player ->
-                    targetPlayer = player
-                } ?: run {
-                    if (cancelIfFollowerNotExists) return@build EMPTY_PIXEL_COMPONENT
-                }
-                targetPlayerHead = head
+            val name = playerPlaceholder?.value(player)?.toString()
+            val followed = name?.let {
+                PlayerManagerImpl.getHudPlayer(it)
             }
-            if (cond(targetPlayer)) {
+            followed?.let {
+                targetPlayer = it
+            }
+            val visible = (name == null || followed != null || !cancelIfFollowerNotExists) && cond(targetPlayer)
+            //Hidden heads are still looked up so that they are ready, but their errors aren't reported
+            name?.let {
+                targetPlayerHead = PlayerHeadManager.provideHead(it, !visible)
+            }
+            if (visible) {
                 WidthComponent(pixelType.render(targetPlayerHead, colorApply(targetPlayer)), pixel)
                     .shadow(outline)
                     .toPixelComponent(
@@ -129,9 +131,5 @@ class HeadRenderer(
                     )
             } else EMPTY_PIXEL_COMPONENT
         }
-    }
-
-    private fun getHead(placeholderValue: String): Pair<HudPlayer?, HudPlayerHead> {
-        return PlayerManagerImpl.getHudPlayer(placeholderValue) to PlayerHeadManager.provideHead(placeholderValue)
     }
 }

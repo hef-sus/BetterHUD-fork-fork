@@ -29,12 +29,12 @@ class HudPlayerHeadImpl(
             } else null
         }.toIntKeyMap()
     )
-    private constructor(playerName: String) : this(
+    private constructor(playerName: String, quiet: Boolean) : this(
         httpClient {
             send(
                 HttpRequest.newBuilder()
                     .uri(URI.create(
-                        parseJson(String(Base64.getDecoder().decode(PlayerHeadManager.provideSkin(playerName))))
+                        parseJson(String(Base64.getDecoder().decode(PlayerHeadManager.provideSkin(playerName, quiet))))
                             .asJsonObject
                             .getAsJsonObject("textures")
                             .getAsJsonObject("SKIN")
@@ -58,10 +58,10 @@ class HudPlayerHeadImpl(
         val allBlack = HudPlayerHeadImpl((0..63).map {
             NamedTextColor.BLACK
         }, emptyMap())
-        fun of(playerName: String) = runCatching {
-            HudPlayerHeadImpl(playerName)
+        fun of(playerName: String, quiet: Boolean = false) = runCatching {
+            HudPlayerHeadImpl(playerName, quiet)
         }.getOrElse { e ->
-            e.handle("Unable to get ${playerName}'s head.")
+            if (!quiet) e.handle("Unable to get ${playerName}'s head.")
             allBlack
         }
     }

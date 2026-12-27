@@ -96,7 +96,9 @@ object PlayerHeadManager : BetterHudManager {
         }
     }
 
-    fun provideSkin(playerName: String): String {
+    fun provideSkin(playerName: String): String = provideSkin(playerName, false)
+
+    fun provideSkin(playerName: String, quiet: Boolean): String {
         val online = PlayerManagerImpl.getHudPlayer(playerName)
         // The live profile is what other clients see, so it wins (SkinsRestorer writes into it).
         online?.let { player ->
@@ -110,16 +112,18 @@ object PlayerHeadManager : BetterHudManager {
                     skinProvider.provide(it)
                 } ?: skinProvider.provide(playerName)
                 if (!value.isNullOrEmpty()) return value
-            }.handleFailure {
-                "Unable to provide skin for $playerName from ${skinProvider.javaClass.simpleName}"
+            }.onFailure {
+                if (!quiet) it.handle("Unable to provide skin for $playerName from ${skinProvider.javaClass.simpleName}")
             }
         }
         return ""
     }
 
-    fun provideHead(playerName: String): HudPlayerHead {
+    fun provideHead(playerName: String): HudPlayerHead = provideHead(playerName, false)
+
+    fun provideHead(playerName: String, quiet: Boolean): HudPlayerHead {
         val cached = headCache[playerName]
-        if (cached == null || System.currentTimeMillis() >= cached.expireAt) load(playerName)
+        if (cached == null || System.currentTimeMillis() >= cached.expireAt) load(playerName, quiet)
         return (headCache[playerName] ?: cached)?.head ?: loadingHead()
     }
 
@@ -130,11 +134,11 @@ object PlayerHeadManager : BetterHudManager {
         if (headCache.containsKey(playerName)) load(playerName)
     }
 
-    private fun load(playerName: String) {
+    private fun load(playerName: String, quiet: Boolean = false) {
         if (!loadingNames.add(playerName)) return
         CompletableFuture.runAsync {
             try {
-                val head = HudPlayerHeadImpl.of(playerName)
+                val head = HudPlayerHeadImpl.of(playerName, quiet)
                 val now = System.currentTimeMillis()
                 headCache[playerName] = if (head !== HudPlayerHeadImpl.allBlack) {
                     CachedHead(head, now + REFRESH_MILLIS)

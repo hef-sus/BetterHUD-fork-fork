@@ -49,7 +49,7 @@ object PlayerHeadManager : BetterHudManager {
     }
 
     private val loadingHeadMap = HashMap<String, HudPlayerHeadImpl>()
-    private var loadingHead = {
+    private var loadingHead: (String) -> HudPlayerHeadImpl = {
         HudPlayerHeadImpl.allBlack
     }
 
@@ -124,7 +124,7 @@ object PlayerHeadManager : BetterHudManager {
     fun provideHead(playerName: String, quiet: Boolean): HudPlayerHead {
         val cached = headCache[playerName]
         if (cached == null || System.currentTimeMillis() >= cached.expireAt) load(playerName, quiet)
-        return (headCache[playerName] ?: cached)?.head ?: loadingHead()
+        return (headCache[playerName] ?: cached)?.head ?: loadingHead(playerName)
     }
 
     /**
@@ -165,8 +165,9 @@ object PlayerHeadManager : BetterHudManager {
     override fun reload(workingDirectory: File, info: ReloadInfo, resource: GlobalResource) {
         loadingHead = when (val name = ConfigManagerImpl.loadingHead) {
             "random" -> {
-                {
-                    if (loadingHeadMap.isNotEmpty()) loadingHeadMap.values.random() else HudPlayerHeadImpl.allBlack
+                //Picked by name so that it doesn't change on every update while the skin is loading
+                { playerName ->
+                    if (loadingHeadMap.isNotEmpty()) loadingHeadMap.values.elementAt(Math.floorMod(playerName.hashCode(), loadingHeadMap.size)) else HudPlayerHeadImpl.allBlack
                 }
             }
             else -> {

@@ -254,7 +254,7 @@ faces.get(data).then(name=>{b.style.fontFamily=name;b.style.fontSize='24px'},()=
 function show(){const files=Object.keys(F).sort().filter(p=>/^(assets|fonts)\//.test(p)),A=kind=='assets';
 $('tabs').replaceChildren(...Object.keys(NAMES).map(k=>el('button',{className:k==kind?'on':'',onclick:()=>{kind=k;cur=sel=null;render()}},NAMES[k],el('span',{textContent:k=='assets'?files.length:entries(k).length}))));
 const L=$('list');L.replaceChildren();$('pv').hidden=A;$('grid').hidden=!A;$('new').hidden=A||kind=='other';
-if(A){cur=null;folderUI();const shown=folders().includes(dest)?files.filter(p=>p.startsWith('assets/'+dest+'/')):files;$('cards').replaceChildren(...shown.map(p=>{const png=/\.png$/i.test(p),f=p.slice(p.indexOf('/')+1);return withCtx({t:'asset',p},'figure',{},png?el('img',{src:url(p),alt:''}):/\.(ttf|otf)$/i.test(p)?sampleCard(p):el('b',{textContent:'File'}),el('figcaption',{textContent:f,title:f}),el('div',{className:'bar'},png?el('button',{textContent:'Make image',onclick:()=>{const n=f.replace(/\.png$/i,'').replace(/[^\w-]/g,'_');if(find('images',n))return say('An image with that name already exists');kind='images';create(n,{type:'single',file:f})}}):'',el('button',{textContent:'Delete',onclick:()=>change(()=>delete F[p])})))}))}
+if(A){cur=null;folderUI();const shown=folders().includes(dest)?files.filter(p=>p.startsWith('assets/'+dest+'/')):files;$('cards').replaceChildren(...shown.map(p=>{const png=/\.png$/i.test(p),f=p.slice(p.indexOf('/')+1);return withCtx({t:'asset',p},'figure',{},png?el('img',{src:url(p),alt:''}):/\.(ttf|otf)$/i.test(p)?sampleCard(p):el('b',{textContent:'File'}),el('figcaption',{textContent:f,title:f}),el('div',{className:'bar'},png?el('button',{textContent:'Make image',onclick:()=>{const n=f.replace(/\.png$/i,'').replace(/[^\w-]/g,'_');if(find('images',n))return say('An image with that name already exists');kind='images';create(n,{type:'single',file:f})}}):'',p.startsWith('assets/')?el('button',{textContent:'Move',title:'Change subfolder',onclick:()=>moveAsset(p)}):'',el('button',{textContent:'Delete',onclick:()=>change(()=>delete F[p])})))}))}
 else{const all=entries(kind);if(!all.some(e=>e.path==cur?.path&&e.name==cur.name))cur=all[0];for(const e of all)L.append(withCtx({t:'entry',p:e.path,n:e.name},'button',{textContent:e.name??e.path,className:e.path==cur?.path&&e.name==cur.name?'on':'',onclick:()=>{cur=e;sel=null;render()}}));
 for(const p in F)if(isY(p)&&kindOf(p)==kind&&peek(p)==null)L.append(el('button',{textContent:'Broken YAML: '+p,onclick:()=>{cur={path:p,name:null};raw=true;inspector()}}))}
 $('vf').className=raw?'':'on';$('vy').className=raw?'on':'';inspector();draw()}
@@ -308,7 +308,7 @@ const withCtx=(c,...a)=>Object.assign(el(...a),{ctx:c});
 const at=k=>k.reduce((o,x)=>o?.[x],value());
 const free=(o,k)=>{if(Array.isArray(o))return o.length;if(/^\d+$/.test(k)){let n=1;while(n in o)n++;return String(n)}let m=k,i=2;while(m in o)m=k+'_'+i++;return m};
 const unique=n=>{let m=n,i=2;while(find(kind,m))m=n+'_'+i++;return m};
-function ask(title,val){return new Promise(r=>{const d=$('qd');$('qt').textContent=title;$('qi').value=val;d.returnValue='';d.onclose=()=>r(d.returnValue=='ok'?$('qi').value.trim():'');d.showModal();$('qi').select()})}
+function ask(title,val){return new Promise(r=>{const d=$('qd');$('qt').textContent=title;$('qi').value=val;d.returnValue='';d.onclose=()=>r(d.returnValue=='ok'?$('qi').value.trim():null);d.showModal();$('qi').select()})}
 $('ok').onclick=()=>$('qd').close('ok');$('qc').onclick=()=>$('qd').close();$('qi').onkeydown=e=>{if(e.key=='Enter'){e.preventDefault();$('qd').close('ok')}};
 function remove(k){sel=null;set(k,undefined)}
 function copy(k){clip={parent:k.at(-2)||'',key:String(k.at(-1)),v:structuredClone(at(k))};say('Copied')}
@@ -325,8 +325,13 @@ change(()=>{editFile(path,d=>{const a=Object.entries(d);for(const[x]of a)delete 
 for(const k of users)for(const u of entries(k)){const d=load(u.path);let hit=0;for(const r of Object.values(d[u.name]?.[sec]||{}))if(r?.name==old){r.name=n;hit=1}if(hit)F[u.path]=dump(d)}cur={path,name:n}})}
 async function moveEntry(path,name){let f=await ask('Move to file',path);if(!f||f==path)return;if(!isY(f))f+='.yml';if(!f.startsWith(kind+'/'))f=kind+'/'+f;if(f==path)return;const dst=load(f);if(F[f]&&!dst)return say('That file has broken YAML');
 change(()=>{const v=load(path)[name];editFile(path,d=>delete d[name]);F[f]=dump({...dst,[name]:v});cur={path:f,name}})}
-async function renameFile(path){const dir=/^(assets|fonts)\//.exec(path)?.[0]||'',n=await ask('Rename file',path.slice(dir.length)),to=dir+n;if(!n||to==path)return;if(F[to])return say('That file exists');
-change(()=>{F[to]=F[path];delete F[path];if(dir=='assets/')for(const u of entries('images')){const d=load(u.path),v=d[u.name],old=path.slice(7);let hit=0;const fix=x=>typeof x=='string'&&x.split(':')[0]==old?(hit=1,n+x.slice(old.length)):x;if(v.file)v.file=fix(v.file);if(Array.isArray(v.files))v.files=v.files.map(fix);if(hit)F[u.path]=dump(d)}if(cur?.path==path)cur=null})}
+async function renameFile(path,preset){const dir=/^(assets|fonts)\//.exec(path)?.[0]||'',n=preset??await ask('Rename file',path.slice(dir.length)),to=dir+n;if(!n||to==path)return;if(F[to])return say('That file exists');
+change(()=>{F[to]=F[path];delete F[path];
+// update every reference to an asset, in any YAML file
+if(dir=='assets/'){const old=path.slice(7);for(const y of Object.keys(F)){if(!isY(y))continue;const d=load(y);if(!d)continue;let hit=0;
+const fix=o=>{for(const k in o){const x=o[k];if(x&&typeof x=='object')fix(x);else if(typeof x=='string'&&(x==old||x.startsWith(old+':'))){o[k]=n+x.slice(old.length);hit=1}}};fix(d);if(hit)F[y]=dump(d)}}
+if(cur?.path==path)cur=null})}
+async function moveAsset(path){const base=path.split('/').pop(),q=$('qi');folderUI();q.setAttribute('list','fl');const f=await ask('Move '+base+' to which folder? Leave empty for the top of assets/','');q.removeAttribute('list');if(f===null)return;const d=clean(f);await renameFile(path,(d?d+'/':'')+base)}
 function go(k,n){const e=entries(k).find(e=>e.name==n);if(!e)return say('Not found: '+n);kind=k;cur=e;sel=null;render()}
 function menu(x,y,items){const m=$('cm');items=items.filter(Boolean);if(!items.length)return;m.replaceChildren(...items.map(([t,f])=>el('button',{textContent:t,onclick:()=>{m.hidden=true;f()}})));m.hidden=false;m.style.left=Math.max(4,Math.min(x,innerWidth-m.offsetWidth-4))+'px';m.style.top=Math.max(4,Math.min(y,innerHeight-m.offsetHeight-4))+'px';m.firstChild.focus()}
 function actions(c){if(c.t=='el'){const k=c.k,v=at(k),up=k.at(-2),map=v&&typeof v=='object',num=/^\d+$/.test(k.at(-1)),shown=num&&['images','texts','heads'].includes(up);
@@ -336,7 +341,7 @@ shown&&['Bring forward',()=>set([...k,'layer'],(+v.layer||0)+1)],shown&&['Send b
 if(c.t=='entry'){const{p,n}=c;if(n==null)return[['Rename file',()=>renameFile(p)],['Delete file',()=>change(()=>{delete F[p];cur=null})]];
 const val=()=>structuredClone(load(p)[n]);
 return[['Rename',async()=>renameEntry(p,n,await ask('Rename',n))],['Duplicate',()=>create(unique(n+'_copy'),val())],['Copy',()=>{clip={kind,key:n,v:val()};say('Copied')}],clip?.kind==kind&&['Paste',()=>create(unique(clip.key),structuredClone(clip.v))],['Move to file…',()=>moveEntry(p,n)],['Delete',()=>change(()=>{editFile(p,d=>delete d[n]);cur=null})]]}
-if(c.t=='asset')return[['Rename',()=>renameFile(c.p)],['Delete',()=>change(()=>delete F[c.p])]];
+if(c.t=='asset')return[c.p.startsWith('assets/')&&['Move to folder…',()=>moveAsset(c.p)],['Rename',()=>renameFile(c.p)],['Delete',()=>change(()=>delete F[c.p])]];
 if(c.t=='list')return[kind!='other'&&['New…',async()=>{const n=await ask('New name','');if(n){$('nn').value=n;$('add').click()}}],clip?.kind==kind&&['Paste',()=>create(unique(clip.key),structuredClone(clip.v))]];
 if(!cur)return[];const secs=kind=='layouts'?['images','texts','heads']:['huds','tabs','popups'].includes(kind)?['layouts']:[];
 return[...secs.map(x=>['Add '+x.slice(0,-1),()=>set([x,free(at([x])||{},'1')],NUM[x]())]),clip&&secs.includes(clip.parent)&&['Paste',()=>paste([clip.parent])]]}

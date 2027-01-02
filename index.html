@@ -77,9 +77,36 @@ const url=p=>{const b=F[p];if(!(b instanceof Uint8Array))return;if(!urls.has(b))
 function node(parent,x,y,keys,vals,tag='div'){const n=el(tag);Object.assign(n.style,{left:x+'px',top:y+'px'});parent.append(n);if(keys){n.ctx={t:'el',k:keys.at(-1)=='pixel'?keys.slice(0,-1):keys};n.className='d'+(String(keys)==sel?.id?' sel':'');n.onpointerdown=e=>{if(e.button)return;e.preventDefault();e.stopPropagation();document.activeElement?.blur();sel={id:String(keys),keys,x:vals[0],y:vals[1]};const sx=e.clientX,sy=e.clientY;n.setPointerCapture(e.pointerId);n.classList.add('sel');let dx=0,dy=0;n.onpointermove=m=>{dx=Math.round((m.clientX-sx)/zoom);dy=Math.round((m.clientY-sy)/zoom);n.style.translate=dx+'px '+dy+'px'};n.onpointerup=()=>{n.onpointermove=null;if(dx||dy)move(dx,dy);else draw();reveal()}}}return n}
 function move(dx,dy){sel.x+=dx;sel.y+=dy;setMany([[[...sel.keys,'x'],sel.x],[[...sel.keys,'y'],sel.y]])}
 
+// sequence images: "file.png:10" holds a frame 10 ticks, `frame` multiplies every file
+let seqs=[];
+const natural=(a,b)=>a.localeCompare(b,undefined,{numeric:true});
+const frameList=v=>(v||[]).map(x=>{const m=String(x).match(/^(.*?)(?::(\d+))?$/);return[m[1],Math.max(1,+m[2]||1)]});
+const pngs=()=>Object.keys(F).filter(p=>/^assets\/.*\.png$/i.test(p)).map(p=>p.slice(7)).sort(natural);
+function sequence(n,e,def,x){const list=frameList(def.files),k=(e.scale??1)*(def.setting?.scale??1),all=Math.max(1,+def.frame||1),order=[],shots=[];let widest=0;
+if(!list.some(([f])=>url('assets/'+f))){n.textContent=e.name+' (no frames)';n.style.cssText+=';border:1px dashed #fff;background:#0007;padding:2px 8px;font-size:8px';return}
+n.seq={shots,order,listener:Object.keys(def.setting?.listener||{}).length>0,once:def.setting?.['animation-type']=='play_once'};seqs.push(n);
+for(const[f,t]of list){const c=el('canvas',{width:1,height:1}),i=shots.push(c)-1,src=url('assets/'+f);c.style.display='none';n.append(c);for(let j=0;j<Math.min(t*all,2000);j++)order.push(i);
+// BetterHud trims only the sides of sequence frames, so the height is kept
+if(src)trim(src,tr=>{const H=tr.im.height,z=Math.max(1,Math.round(H*k))/H;c.width=tr.w;c.height=H;c.getContext('2d').drawImage(tr.im,tr.l,0,tr.w,H,0,0,tr.w,H);
+Object.assign(c.style,{width:Math.round(tr.w*z)+'px',height:Math.round(H*z)+'px',marginLeft:Math.round(tr.l*z)+'px',imageRendering:z*zoom*devicePixelRatio<1?'auto':'pixelated'});
+if(e.rotation!=null){const a=Number(e.rotation);if(!Number.isFinite(a))rotating=true;c.style.rotate=(Number.isFinite(a)?a:+$('rot').value)+'deg'}
+widest=Math.max(widest,Math.round(tr.w*z));n.dataset.w=n.dataset.iw=widest;n.relayout?.()})}}
+function makeSequence(dir){const files=pngs().filter(f=>f.startsWith(dir+'/')&&!f.slice(dir.length+1).includes('/'));if(!files.length)return say('No PNGs directly in '+dir);
+kind='images';create(unique(dir.replace(/[^\w-]/g,'_')+'_anim'),{type:'sequence',files,frame:2,setting:{'animation-type':'loop'}})}
+function frameEditor(v,keys){const list=frameList(v),put=l=>set(keys,l.map(([f,t])=>t>1?f+':'+t:f)),all=pngs();
+const d=el('details',{open:true},el('summary',{},`Frames (${list.length})`),el('datalist',{id:'pngs'},...all.map(f=>el('option',{value:f}))));d.dataset.k=keys.join('.');
+const btn=(t,title,fn,off)=>el('button',{textContent:t,title,disabled:off,onclick:fn}),swap=(i,j)=>{const l=[...list];[l[i],l[j]]=[l[j],l[i]];put(l)};
+list.forEach(([f,t],i)=>{const a=el('input',{value:f,title:f}),b=el('input',{type:'number',min:1,value:t,title:'ticks'});a.setAttribute('list','pngs');b.style.cssText='flex:0 0 56px';
+a.onchange=()=>put(list.map((r,j)=>j==i?[a.value.trim(),t]:r));b.onchange=()=>put(list.map((r,j)=>j==i?[f,Math.max(1,Math.round(+b.value)||1)]:r));
+d.append(el('div',{className:'row'},a,b,btn('↑','Move earlier',()=>swap(i,i-1),!i),btn('↓','Move later',()=>swap(i,i+1),i==list.length-1),btn('×','Remove frame',()=>put(list.filter((r,j)=>j!=i)))))});
+const add=el('input',{placeholder:'Add a frame: pick a PNG'});add.setAttribute('list','pngs');add.onchange=()=>add.value.trim()&&put([...list,[add.value.trim(),1]]);
+const dir=el('select',{},el('option',{value:'',textContent:'Add a whole folder…'}),...folders().map(f=>el('option',{value:f,textContent:f})));
+dir.onchange=()=>dir.value&&put([...list,...all.filter(f=>f.startsWith(dir.value+'/')&&!f.slice(dir.value.length+1).includes('/')).map(f=>[f,1])]);
+d.append(el('div',{className:'row'},add),el('div',{className:'row'},dir));return d}
 function picture(parent,e,x,y,keys){const def=find('images',e.name)||{};let f=def.file||def.files?.[0];f=String(f||'').split(':')[0];const src=url('assets/'+f);const n=node(parent,x,y,keys,[e.x||0,e.y||0]);n.style.zIndex=e.layer||0;
+if(def.type=='sequence')return sequence(n,e,def,x);
 if(!src){n.textContent=e.name||'image?';n.style.cssText+=';border:1px dashed #fff;background:#0007;padding:2px 8px;font-size:8px';return}
-const k=(e.scale??1)*(def.scale??1);trim(src,t=>{const h=Math.max(1,Math.round(t.h*k)),z=h/t.h,c=el('canvas',{width:t.w,height:t.h});c.getContext('2d').drawImage(t.im,t.l,t.u,t.w,t.h,0,0,t.w,t.h);c.style.width=Math.round(t.w*z)+'px';c.style.height=h+'px';n.dataset.w=n.dataset.iw=Math.round(t.w*z);c.style.imageRendering=z*zoom*devicePixelRatio<1?'auto':'pixelated';n.style.left=x+Math.round(t.l*z)+'px';
+const k=(e.scale??1)*(def.setting?.scale??1);trim(src,t=>{const h=Math.max(1,Math.round(t.h*k)),z=h/t.h,c=el('canvas',{width:t.w,height:t.h});c.getContext('2d').drawImage(t.im,t.l,t.u,t.w,t.h,0,0,t.w,t.h);c.style.width=Math.round(t.w*z)+'px';c.style.height=h+'px';n.dataset.w=n.dataset.iw=Math.round(t.w*z);c.style.imageRendering=z*zoom*devicePixelRatio<1?'auto':'pixelated';n.style.left=x+Math.round(t.l*z)+'px';
 if(def.type=='listener'){const r=100-$('fill').value,m=String(def['split-type']||'left').toLowerCase();if(/circle/.test(m))pie(c,1-r/100,m=='reverse_circle');else c.style.clipPath=`inset(${m=='up'?r:0}% ${m=='left'?r:0}% ${m=='down'?r:0}% ${m=='right'?r:0}%)`}if(e.rotation!=null&&def.type!='listener'){const num=Number(e.rotation),fixed=Number.isFinite(num);let a=fixed?num:+$('rot').value;if(e['rotation-reversed'])a=-a;a+=+e['rotation-offset']||0;if(e['rotation-mode']=='server'){const q=360/(e['rotation-steps']||72);a=Math.round(a/q)*q}c.style.rotate=a+'deg';if(!fixed){rotating=true;$('rl').hidden=false}}n.append(c);n.relayout?.()})}
 // keeps the part of the image inside the angle: circle and reverse_circle start at the top and turn opposite ways
 function pie(c,fill,rev){const g=c.getContext('2d'),w=c.width,h=c.height,d=g.getImageData(0,0,w,h),T=2*Math.PI;
@@ -137,6 +164,8 @@ const v=sum();return Number.isFinite(v)?v:0}
 let T=10,timer=0;
 function pose(){const s=$('stage');let max=0;for(const g of s.children){const a=g.anim;if(!a)continue;const d=Math.max(1,+a.duration||20),u=a.type=='loop'?T%d:Math.min(T,d-1);max=Math.max(max,d-1);
 g.style.marginLeft=Math.round(ev(a['x-equation'],u))+'px';g.style.marginTop=Math.round(ev(a['y-equation'],u))+'px';g.style.opacity=Math.max(0,Math.min(1,ev(a['opacity-equation']??1,u)))}
+for(const n of seqs){const q=n.seq,l=q.order.length;if(!q.listener)max=Math.max(max,l-1);
+const i=q.order[q.listener?Math.round($('fill').value/100*(l-1)):q.once?Math.min(T,l-1):T%l];q.shots.forEach((c,j)=>c.style.display=j==i?'block':'none')}
 $('rl').hidden=!rotating;$('anim').hidden=!max;$('tk').max=max||1;$('tk').value=Math.min(T,max);$('tn').textContent='tick '+Math.min(T,max);
 if(kind=='tabs'&&!s.querySelector('.tablist'))s.prepend(el('div',{className:'tablist'}));
 if(s.className=='game'&&!s.querySelector('.guide'))s.append(el('div',{className:'guide',title:'Hotbar'}))}
@@ -161,7 +190,7 @@ if(e.ctrlKey||e.metaKey)return zoomAt(Math.exp(-Math.max(-60,Math.min(60,dy))*.0
 if(e.shiftKey)view.x-=dy||dx;else{view.x-=dx;view.y-=dy}look()},{passive:false});
 w.addEventListener('dblclick',e=>{if(e.target===w||e.target===$('stage'))home()})}
 function draw(){pass(paint)}
-function paint(){queueMicrotask(pose);rotating=false;const yo=kind=='tabs'?+peek('config.yml')?.['tab-y-offset']||0:0;const s=$('stage'),game=kind=='huds'||kind=='tabs'||kind=='popups',gs=$('gs').value;viewFor(v0());$('fsl').hidden=kind!='texts';[W,H]=game?[1920/gs,1080/gs]:[240,135];s.className=game?'game':'';s.style.width=W+'px';s.style.height=H+'px';$('gsl').hidden=!game&&kind!='texts'&&kind!='layouts';fit();s.replaceChildren();const v=cur&&value();if(!v)return;
+function paint(){seqs=[];queueMicrotask(pose);rotating=false;const yo=kind=='tabs'?+peek('config.yml')?.['tab-y-offset']||0:0;const s=$('stage'),game=kind=='huds'||kind=='tabs'||kind=='popups',gs=$('gs').value;viewFor(v0());$('fsl').hidden=kind!='texts';[W,H]=game?[1920/gs,1080/gs]:[240,135];s.className=game?'game':'';s.style.width=W+'px';s.style.height=H+'px';$('gsl').hidden=!game&&kind!='texts'&&kind!='layouts';fit();s.replaceChildren();const v=cur&&value();if(!v)return;
 if(kind=='huds'||kind=='tabs'||kind=='popups')for(const[k,r]of Object.entries(v.layouts||{})){if(!r)continue;const px=r.pixel?.x||0,py=r.pixel?.y||0;const m=kind=='popups'&&v.move||{},g=node(s,((+r.x||0)+(+r.gui?.x||0)+(kind=='popups'?+v.x||0:0)+ev(m.gui?.['x-equation']))/100*W+px+ev(m.pixel?.['x-equation']),((+r.y||0)+(+r.gui?.y||0)+(kind=='popups'?+v.y||0:0)+ev(m.gui?.['y-equation']))/100*H+py+yo+ev(m.pixel?.['y-equation']),['layouts',k,'pixel'],[px,py]);const L=find('layouts',r.name);layout(g,L);shiftX(g,L||{});g.anim=L?.animations}
 else if(kind=='layouts'){const g=node(s,W/2,H/2);layout(g,v,true);shiftX(g,v);g.anim=v.animations}
 else if(kind=='images'){const g=node(s,W/2,H/2);picture(g,{name:cur.name},0,0)}
@@ -184,6 +213,7 @@ const HINT={huds:{layouts:{},default:true,tick:1},tabs:{layouts:{},default:true,
 const SUB={rotation:'[papi:player_yaw]','rotation-duration':4,'rotation-easing':'ease_out_quad','rotation-offset':0,'rotation-reversed':false,'rotation-mode':'server','rotation-steps':72,follow:'','cancel-if-follower-not-exists':false,x:0,y:0,scale:1,layer:0,pattern:'[health]',align:'center',color:'#FFFFFF',outline:true,pixel:{x:0,y:0},gui:{x:50,y:50},conditions:{1:{first:'health',second:10,operation:'<='}},'placeholder-option':'',class:'health',delay:0,lazy:false,value:'',max:'',space:0,'split-width':0};
 const NUM={layouts:()=>({name:entries('layouts')[0]?.name||'',gui:{x:50,y:50},pixel:{x:0,y:0}}),images:()=>({name:entries('images')[0]?.name||'',x:0,y:0}),texts:()=>({name:entries('texts')[0]?.name||'',pattern:'Text',x:0,y:0}),heads:()=>({name:'my_head',x:0,y:0,pixel:2}),conditions:()=>SUB.conditions[1],triggers:()=>({class:'entity_attack'})};
 function field(k,v,keys){const del=el('button',{textContent:'×',title:'Delete '+k,onclick:e=>{e.preventDefault();set(keys,undefined)}});
+if(kind=='images'&&k=='files'&&Array.isArray(v))return frameEditor(v,keys);
 if(v&&typeof v=='object'){const d=el('details',{open:keys.length!=2||Object.keys(at(keys.slice(0,1))||{}).length<=20},el('summary',{},k+' ',del));d.ctx={t:'el',k:keys};d.dataset.k=keys.join('.');for(const[a,b]of Object.entries(v))d.append(field(a,b,[...keys,a]));d.append(adder(v,keys));return d}
 const opts=/^default-(tab|hud|popup)$/.test(keys.at(-2))?entries(keys.at(-2).slice(8)+'s').map(e=>e.name):k=='name'&&NUM[keys.at(-3)]&&keys.at(-3)!='heads'?entries(keys.at(-3)).map(e=>e.name):k=='type'?(keys.at(-2)=='animations'?['play_once','loop']:keys.at(-3)=='heads'?['standard','fancy']:kind=='texts'?['ttf','bitmap']:ENUM.type[kind]):ENUM[k];
 let i;if(opts){i=el('select');for(const o of new Set([...opts,v]))i.append(el('option',{value:o,textContent:o}));i.value=v}else i=el('input',{type:typeof v=='boolean'?'checkbox':typeof v=='number'?'number':'text',step:'any',value:v??'',checked:v===true});
@@ -241,6 +271,7 @@ const v=value();if(raw||!v)return box.append(el('div',{textContent:cur.path}),t)
 if(cur.name!=null){const r=el('input',{value:cur.name});r.onchange=()=>renameEntry(cur.path,cur.name,r.value.trim());
 box.append(el('div',{className:'row'},el('label',{textContent:'Entry name'}),r),el('div',{className:'bar'},el('button',{textContent:'Duplicate',onclick:()=>create(cur.name+'_copy',value())}),el('button',{textContent:'Delete',onclick:()=>change(()=>{const d=load(cur.path);delete d[cur.name];Object.keys(d).length?F[cur.path]=dump(d):delete F[cur.path];cur=null})})))}
 for(const[k,x]of Object.entries(v))box.append(field(k,x,[k]));
+if(kind=='images'&&v.type=='sequence'&&!v.files)box.append(frameEditor([],['files']));
 if(kind=='texts'&&!('antialias' in v))box.append(field('antialias',false,['antialias']));
 if(kind=='layouts')for(const s of['images','texts','heads'])if(!v[s])box.append(el('button',{textContent:'Add '+s.slice(0,-1),onclick:()=>set([s,1],NUM[s]())}));
 if((kind=='huds'||kind=='tabs'||kind=='popups')&&!v.layouts)box.append(el('button',{textContent:'Add layout',onclick:()=>set(['layouts',1],NUM.layouts())}));
@@ -264,7 +295,7 @@ let dest='';
 const clean=v=>v.trim().replace(/\\/g,'/').replace(/\.\.+/g,'').replace(/\/{2,}/g,'/').replace(/^\/|\/$/g,'').replace(/^assets(\/|$)/,'');
 const folders=()=>[...new Set(Object.keys(F).filter(p=>p.startsWith('assets/')).flatMap(p=>{const a=p.split('/').slice(1,-1);return a.map((_,i)=>a.slice(0,i+1).join('/'))}))].sort();
 function folderUI(){const l=folders();$('fl').replaceChildren(...l.map(f=>el('option',{value:f})));for(const i of document.querySelectorAll('.dest'))if(i!=document.activeElement)i.value=dest;
-$('chips').replaceChildren(...['',...l].map(f=>el('button',{textContent:f||'All (top)',className:f==dest?'on':'',onclick:()=>{dest=f;render()}})))}
+$('chips').replaceChildren(...['',...l].map(f=>el('button',{textContent:f||'All (top)',className:f==dest?'on':'',onclick:()=>{dest=f;render()}})));if(l.includes(dest))$('chips').append(el('button',{className:'pri',textContent:'Make sequence from '+dest,onclick:()=>makeSequence(dest)}))}
 for(const i of document.querySelectorAll('.dest')){i.oninput=()=>{dest=clean(i.value);for(const o of document.querySelectorAll('.dest'))if(o!=i)o.value=dest};i.onchange=()=>{i.value=dest;if(kind=='assets')render()}}
 async function upload(list,mode){if(!list.length)return;say('Uploading…');$('dlg').close();try{const got={};
 for(const f of list){if(/\.zip$/i.test(f.name)){const z=await JSZip.loadAsync(f);for(const e of Object.values(z.files))if(!e.dir)got[e.name]=await e.async('uint8array')}else got[f.rel||f.webkitRelativePath||f.name]=new Uint8Array(await f.arrayBuffer())}
@@ -288,6 +319,7 @@ $('fko').onclick=()=>{if($('fkn').checked)try{localStorage.bhForkOk='1'}catch{}$
 $('chk').onclick=()=>{const bad=[];for(const k of KINDS.slice(0,-1)){const seen={};for(const{path,name}of entries(k)){if(seen[name])bad.push(`Duplicate ${k} name “${name}”`);seen[name]=1;const v=load(path)[name]||{};
 const need=(sec,kd)=>Object.values(v[sec]||{}).forEach(r=>find(kd,r?.name)||bad.push(`${name}: missing ${kd} entry “${r?.name}”`));
 if(k=='huds'||k=='tabs'||k=='popups')need('layouts','layouts');if(k=='layouts'){need('images','images');need('texts','texts')}
+if(k=='images'&&v.type=='sequence'&&!v.files?.length)bad.push(`${name}: sequence has no frames`);
 if(k=='images')for(const f of[v.file,...(Array.isArray(v.files)?v.files:[])])if(typeof f=='string'&&f&&!F['assets/'+f.split(':')[0]])bad.push(`${name}: missing asset ${f}`)}}
 for(const{path,name}of entries('layouts'))for(const r of Object.values(load(path)[name]?.images||{})){if(r?.rotation==null)continue;
 if(find('images',r.name)?.type=='listener')bad.push(`${name}: rotation doesn’t work on listener image “${r.name}”`);if(r.stack!=null)bad.push(`${name}: rotation doesn’t work with stack`);

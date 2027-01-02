@@ -29,12 +29,12 @@ class HudPlayerHeadImpl(
             } else null
         }.toIntKeyMap()
     )
-    private constructor(playerName: String, quiet: Boolean) : this(
+    private constructor(skin: String) : this(
         httpClient {
             send(
                 HttpRequest.newBuilder()
                     .uri(URI.create(
-                        parseJson(String(Base64.getDecoder().decode(PlayerHeadManager.provideSkin(playerName, quiet))))
+                        parseJson(String(Base64.getDecoder().decode(skin)))
                             .asJsonObject
                             .getAsJsonObject("textures")
                             .getAsJsonObject("SKIN")
@@ -59,7 +59,9 @@ class HudPlayerHeadImpl(
             NamedTextColor.BLACK
         }, emptyMap())
         fun of(playerName: String, quiet: Boolean = false) = runCatching {
-            HudPlayerHeadImpl(playerName, quiet)
+            //An empty skin was already reported by provideSkin
+            val skin = PlayerHeadManager.provideSkin(playerName, quiet)
+            if (skin.isEmpty()) allBlack else HudPlayerHeadImpl(skin)
         }.getOrElse { e ->
             if (!quiet) e.handle("Unable to get ${playerName}'s head.")
             allBlack

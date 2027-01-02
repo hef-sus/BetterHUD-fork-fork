@@ -16,6 +16,9 @@ import net.kyori.adventure.text.format.TextColor
 import java.awt.Color
 import java.awt.image.BufferedImage
 import java.io.File
+import java.net.URI
+import java.net.http.HttpRequest
+import java.net.http.HttpResponse
 import java.util.*
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ConcurrentHashMap
@@ -116,8 +119,35 @@ object PlayerHeadManager : BetterHudManager {
                 if (!quiet) it.handle("Unable to provide skin for $playerName from ${skinProvider.javaClass.simpleName}")
             }
         }
-        return ""
+        //Last resort for real accounts that aren't online, also on online-mode servers
+        return runCatching {
+            mojangSkin(playerName)
+        }.getOrElse {
+            if (!quiet && warned.add(playerName)) warn("No skin found for $playerName: ${it.message ?: it.javaClass.simpleName}")
+            ""
+        }
     }
+
+    private val warned = ConcurrentHashMap.newKeySet<String>()
+    private val accountName = Regex("[A-Za-z0-9_]{1,16}")
+
+    private fun mojangSkin(playerName: String): String {
+        if (!accountName.matches(playerName)) throw IllegalArgumentException("not a Minecraft account name")
+        val id = mojangJson("https://api.minecraftservices.com/minecraft/profile/lookup/name/$playerName")
+            .getAsJsonPrimitive("id").asString
+        return mojangJson("https://sessionserver.mojang.com/session/minecraft/profile/$id")
+            .getAsJsonArray("properties")
+            .get(0)
+            .asJsonObject
+            .getAsJsonPrimitive("value")
+            .asString
+    }
+
+    private fun mojangJson(url: String) = httpClient {
+        val response = send(HttpRequest.newBuilder().uri(URI.create(url)).GET().build(), HttpResponse.BodyHandlers.ofString())
+        if (response.statusCode() != 200) throw RuntimeException("Mojang answered HTTP ${response.statusCode()} (${URI.create(url).host})")
+        parseJson(response.body()).asJsonObject
+    }.getOrThrow()
 
     fun provideHead(playerName: String): HudPlayerHead = provideHead(playerName, false)
 
@@ -160,6 +190,7 @@ object PlayerHeadManager : BetterHudManager {
         headNameComponent.clear()
         loadingNames.clear()
         headCache.clear()
+        warned.clear()
     }
 
     override fun reload(workingDirectory: File, info: ReloadInfo, resource: GlobalResource) {
